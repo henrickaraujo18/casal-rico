@@ -14,7 +14,7 @@ export function FormEntrar({ volta }: { volta: string }) {
       </label>
       <label>
         Senha
-        <input className="f" type="password" name="senha" autoComplete="current-password" />
+        <input className="f" type="password" name="senha" autoComplete="current-password" required minLength={8} />
       </label>
       {estado.erro && (
         <p className="aviso erro" role="alert">
@@ -29,14 +29,10 @@ export function FormEntrar({ volta }: { volta: string }) {
       <button className="btn full" name="modo" value="entrar" disabled={pendente}>
         Entrar
       </button>
-      <div className="linha-botoes">
-        <button className="btn sec" name="modo" value="link" formNoValidate={false} disabled={pendente}>
-          Link por e-mail
-        </button>
-        <button className="btn sec" name="modo" value="criar" disabled={pendente}>
-          Criar conta
-        </button>
-      </div>
+      <button className="btn sec full" name="modo" value="criar" disabled={pendente} style={{ marginTop: 8 }}>
+        Criar conta com este e-mail e senha
+      </button>
+      <p className="note">Senha com pelo menos 8 caracteres. Convidado pelo cônjuge? Crie a conta com o e-mail do convite.</p>
     </form>
   );
 }

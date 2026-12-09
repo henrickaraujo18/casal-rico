@@ -7,7 +7,7 @@ import { resumoCartoesCom } from "@/dados/faturas";
 import { contaPadrao } from "@/dominio/contas";
 import { diaMesCurto, hojeSP, rotuloMes, indiceMes } from "@/dominio/datas";
 import { formatBRL, formatBRLCurto } from "@/dominio/dinheiro";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { exigirContexto } from "@/dados/sessao";
 import { MoverCompra, PagarFatura } from "./AcoesFatura";
 
 export const metadata = { title: "Faturas · Finanças do Casal" };
@@ -15,7 +15,7 @@ export const metadata = { title: "Faturas · Finanças do Casal" };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export default async function Faturas() {
-  const sb = await clienteServidor();
+  const sb = await exigirContexto();
   const hoje = hojeSP();
   const [cad, resumos] = await Promise.all([listarCadastrosCom(sb), resumoCartoesCom(sb, hoje)]);
   const nomeMembro = (id: string | null) => cad.membros.find((m) => m.id === id)?.nome ?? "do casal";

@@ -26,6 +26,6 @@ test("sem login vai para /entrar", async ({ browser }) => {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto("/painel");
-  await expect(p).toHaveURL(/\/entrar\?volta=%2Fpainel/);
+  await expect(p).toHaveURL(/\/entrar$/);
   await ctx.close();
 });

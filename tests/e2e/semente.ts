@@ -1,5 +1,6 @@
 import type { BrowserContext } from "@playwright/test";
-import { admin, apagarSessao, entrarComo, type Sessao } from "./ajuda";
+import { admin, apagarSessao, criarUsuario, entrarComo, type Sessao } from "./ajuda";
+import { db } from "./banco-e2e";
 import { hojeSP, indiceMes, dataNoMes } from "../../src/dominio/datas";
 import { gerarParcelas, type CartaoRegra } from "../../src/dominio/fatura";
 
@@ -10,7 +11,7 @@ export async function semear(context: BrowserContext) {
   const ana = (await admin.from("membros").select("id").eq("casa_id", casa).single()).data!.id;
 
   const email2 = `e2e-esposa-${crypto.randomUUID().slice(0, 8)}@teste.local`;
-  const u2 = (await admin.auth.admin.createUser({ email: email2, password: "senha-de-teste-123", email_confirm: true })).data.user!;
+  const u2 = await criarUsuario(email2);
   const esposa = (await admin.from("membros").insert({ casa_id: casa, usuario_id: u2.id, nome: "Esposa" }).select("id").single()).data!.id;
 
   const cats = Object.fromEntries(((await admin.from("categorias").select("id, nome, tipo").eq("casa_id", casa)).data ?? []).map((c) => [`${c.tipo}:${c.nome}`, c.id]));
@@ -74,7 +75,7 @@ export async function semear(context: BrowserContext) {
     sessao,
     async limpar() {
       await apagarSessao(sessao as Sessao);
-      await admin.auth.admin.deleteUser(u2.id);
+      await (await db()).prepare("delete from usuarios where id = ?").bind(u2.id).run();
     },
   };
 }

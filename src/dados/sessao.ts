@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { todos, type Ctx } from "@/lib/db";
 import { bancoDoServidor } from "@/lib/db-servidor";
@@ -57,4 +58,11 @@ export async function gravarCookieSessao(token: string | null): Promise<void> {
     path: "/",
     maxAge: DIAS_SESSAO * 86_400,
   });
+}
+
+/** Como obterContexto, mas manda para /entrar quando não há sessão (páginas e Server Actions). */
+export async function exigirContexto(): Promise<Ctx> {
+  const c = await obterContexto();
+  if (!c) redirect("/entrar");
+  return c;
 }

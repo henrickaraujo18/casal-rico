@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, apagarSessao, entrarComo, type Sessao } from "./ajuda";
+import { db } from "./banco-e2e";
 
 const senha = "senha-de-teste-123";
 let usuario1: { id: string; email: string } | undefined;
@@ -8,26 +9,36 @@ let casaId: string | undefined;
 
 test.afterEach(async () => {
   if (casaId) await admin.from("casas").delete().eq("id", casaId);
-  if (usuario1) await admin.auth.admin.deleteUser(usuario1.id);
+  if (usuario1) await (await db()).prepare("delete from usuarios where id = ?").bind(usuario1.id).run();
   await apagarSessao(sessao2 && { ...sessao2, casaId: null });
 });
 
 test("entrar, criar a casa e convidar o cônjuge", async ({ page, browser }) => {
   const email = `login-${crypto.randomUUID().slice(0, 8)}@teste.local`;
-  const { data, error } = await admin.auth.admin.createUser({ email, password: senha, email_confirm: true });
-  if (error) throw error;
-  usuario1 = { id: data.user.id, email };
 
+  // criar a conta pela tela
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar/);
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("senha-errada");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "E-mail ou senha incorretos" })).toBeVisible();
-
   await page.getByLabel("Senha").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: /Criar conta/ }).click();
   await expect(page).toHaveURL(/\/criar-casa/);
+  usuario1 = { id: (await admin.from("usuarios").select("id").eq("email", email).single()).data!.id, email };
+
+  // senha errada, em outro navegador
+  const ctx0 = await browser.newContext();
+  const p0 = await ctx0.newPage();
+  await p0.goto("/entrar");
+  await p0.getByLabel("E-mail").fill(email);
+  await p0.getByLabel("Senha").fill("senha-errada");
+  await p0.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(p0.getByRole("alert").filter({ hasText: "E-mail ou senha incorretos" })).toBeVisible();
+  await expect(p0.getByLabel("E-mail")).toHaveValue(email);
+  await p0.getByLabel("Senha").fill(senha);
+  await p0.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(p0).toHaveURL(/\/criar-casa/);
+  await ctx0.close();
+
   await page.getByLabel("Nome da casa").fill("Casa Teste");
   await page.getByLabel("Seu nome").fill("Você");
   await page.getByRole("button", { name: "Criar casa" }).click();
@@ -39,7 +50,7 @@ test("entrar, criar a casa e convidar o cônjuge", async ({ page, browser }) => 
   // convite (o botão vem na Tarefa 9; aqui o convite é gravado direto)
   const ctx2 = await browser.newContext();
   sessao2 = await entrarComo(ctx2, { criarCasa: false });
-  const conv = await admin.from("convites").insert({ casa_id: casaId, email: sessao2.email }).select("token").single();
+  const conv = await admin.from("convites").insert({ casa_id: casaId, email: sessao2.email, token: crypto.randomUUID().replace(/-/g, "") }).select("token").single();
   const p2 = await ctx2.newPage();
   await p2.goto("/painel");
   await expect(p2).toHaveURL(/\/criar-casa/);

@@ -5,7 +5,7 @@ import { listarCadastrosCom } from "@/dados/cadastros";
 import { listarLancamentosCom } from "@/dados/extrato";
 import { hojeSP, indiceMes } from "@/dominio/datas";
 import { formatBRL } from "@/dominio/dinheiro";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { exigirContexto } from "@/dados/sessao";
 import { ListaExtrato } from "./ListaExtrato";
 
 export const metadata = { title: "Extrato · Finanças do Casal" };
@@ -25,7 +25,7 @@ export default async function Extrato({
 }) {
   const p = await searchParams;
   const mes = Number.isInteger(Number(p.mes)) && p.mes ? Number(p.mes) : indiceMes(hojeSP());
-  const sb = await clienteServidor();
+  const sb = await exigirContexto();
   const [cad, lancamentos] = await Promise.all([
     listarCadastrosCom(sb),
     listarLancamentosCom(sb, { mes, membroId: p.quem || undefined, forma: p.forma || undefined, busca: p.q }),

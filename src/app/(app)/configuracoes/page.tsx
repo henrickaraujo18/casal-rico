@@ -1,6 +1,6 @@
 import { FormAcao } from "@/componentes/FormAcao";
-import { listarCadastros } from "@/dados/cadastros";
-import { obterSessao } from "@/dados/sessao";
+import { listarCadastrosCom } from "@/dados/cadastros";
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { acaoSair } from "@/app/(auth)/entrar/acoes";
 import { formatBRL } from "@/dominio/dinheiro";
 import type { Cartao, Categoria, Conta, Membro } from "@/dominio/tipos";
@@ -143,7 +143,7 @@ function CamposCategoria({ c }: { c?: Categoria }) {
 }
 
 export default async function Configuracoes() {
-  const [sessao, cad] = await Promise.all([obterSessao(), listarCadastros()]);
+  const [sessao, cad] = await Promise.all([obterSessao(), exigirContexto().then(listarCadastrosCom)]);
   const nomeMembro = (id: string | null) => cad.membros.find((m) => m.id === id)?.nome ?? "Conjunta";
   return (
     <>

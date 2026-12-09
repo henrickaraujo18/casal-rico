@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, apagarSessao, entrarComo, type Sessao } from "./ajuda";
+import { db } from "./banco-e2e";
 
 import type { Page } from "@playwright/test";
 
@@ -38,8 +39,8 @@ test("extrato filtra, edita e exclui parcelas", async ({ page }) => {
   await page.getByLabel("Categoria").selectOption({ label: "Lazer" });
   await page.getByRole("button", { name: "Todas as parcelas" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  const { data: cats } = await admin.from("lancamentos").select("categoria:categorias(nome)").eq("cartao_id", cartao);
-  expect(cats!.map((c) => (c.categoria as unknown as { nome: string }).nome)).toEqual(["Lazer", "Lazer", "Lazer"]);
+  const cats = (await (await db()).prepare("select c.nome from lancamentos l join categorias c on c.id = l.categoria_id where l.cartao_id = ?").bind(cartao).all<{ nome: string }>()).results;
+  expect(cats.map((c) => c.nome)).toEqual(["Lazer", "Lazer", "Lazer"]);
 
   page.on("dialog", (d) => d.accept());
   await abrir(page);

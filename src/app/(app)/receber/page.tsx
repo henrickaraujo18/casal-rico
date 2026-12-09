@@ -1,14 +1,13 @@
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { redirect } from "next/navigation";
 import { ContaAnimada } from "@/componentes/ContaAnimada";
 import { FormAcao } from "@/componentes/FormAcao";
 import { meioDoLancamento, nomeDoLancamento } from "@/componentes/rotulos";
 import { listarCadastrosCom } from "@/dados/cadastros";
 import { resumoTerceirosCom } from "@/dados/receber";
-import { obterSessao } from "@/dados/sessao";
 import { contaPadrao } from "@/dominio/contas";
 import { diaMesCurto, hojeSP } from "@/dominio/datas";
 import { formatBRL } from "@/dominio/dinheiro";
-import { clienteServidor } from "@/lib/supabase/servidor";
 import { acaoCriarTerceiro } from "../configuracoes/acoes";
 import { Receber } from "./Receber";
 
@@ -17,7 +16,7 @@ export const metadata = { title: "A receber · Finanças do Casal" };
 export default async function AReceber() {
   const sessao = await obterSessao();
   if (!sessao) redirect("/entrar");
-  const sb = await clienteServidor();
+  const sb = await exigirContexto();
   const hoje = hojeSP();
   const [cad, resumos] = await Promise.all([listarCadastrosCom(sb), resumoTerceirosCom(sb, hoje)]);
   const contas = cad.contas.map((c) => ({ id: c.id, nome: c.nome }));

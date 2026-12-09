@@ -1,6 +1,5 @@
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { analisarFaturaCom } from "@/dados/importacao";
-import { obterSessao } from "@/dados/sessao";
-import { clienteServidor } from "@/lib/supabase/servidor";
 
 const LIMITE = 2 * 1024 * 1024;
 
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
   if (arquivo.size > LIMITE) return Response.json({ erro: "Arquivo grande demais (máx. 2 MB)." }, { status: 413 });
   try {
     const conteudo = arquivo.name.toLowerCase().endsWith(".pdf") ? "" : decodificar(await arquivo.arrayBuffer());
-    const analise = await analisarFaturaCom(await clienteServidor(), { cartaoId, nomeArquivo: arquivo.name, conteudo });
+    const analise = await analisarFaturaCom(await exigirContexto(), { cartaoId, nomeArquivo: arquivo.name, conteudo });
     return Response.json(analise);
   } catch (e) {
     return Response.json({ erro: e instanceof Error ? e.message : "Não foi possível ler a fatura." }, { status: 422 });

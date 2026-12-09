@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, apagarSessao, entrarComo, type Sessao } from "./ajuda";
+import { db } from "./banco-e2e";
 
 let sessao: Sessao | undefined;
 test.beforeEach(async ({ context }) => {
@@ -45,6 +46,6 @@ test("nome de nova pessoa digitado conta mesmo sem tocar em Adicionar", async ({
   await page.getByLabel("Nome da nova pessoa").fill("Mãe");
   await page.getByRole("button", { name: "Salvar gasto" }).click();
   await expect(page.locator(".toast")).toContainText('Fica em "A receber" de Mãe');
-  const { data } = await admin.from("lancamentos").select("terceiro:terceiros(nome)").eq("casa_id", sessao!.casaId!);
-  expect(data).toEqual([{ terceiro: { nome: "Mãe" } }]);
+  const r = await (await db()).prepare("select t.nome from lancamentos l join terceiros t on t.id = l.terceiro_id where l.casa_id = ?").bind(sessao!.casaId!).all();
+  expect(r.results).toEqual([{ nome: "Mãe" }]);
 });

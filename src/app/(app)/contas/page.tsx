@@ -2,13 +2,13 @@ import Link from "next/link";
 import { ContaAnimada } from "@/componentes/ContaAnimada";
 import { listarCadastrosCom } from "@/dados/cadastros";
 import { saldosDasContasCom } from "@/dados/contas";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { exigirContexto } from "@/dados/sessao";
 import { ListaContas } from "./ListaContas";
 
 export const metadata = { title: "Contas · Finanças do Casal" };
 
 export default async function Contas() {
-  const sb = await clienteServidor();
+  const sb = await exigirContexto();
   const [cad, saldos] = await Promise.all([listarCadastrosCom(sb), saldosDasContasCom(sb)]);
   const nome = (id: string | null) => cad.membros.find((m) => m.id === id)?.nome ?? "Do casal";
   const itens = saldos.map((s) => ({ id: s.conta.id, nome: s.conta.nome, tipo: s.conta.tipo, dono: nome(s.conta.donoMembroId), saldo: s.saldo }));

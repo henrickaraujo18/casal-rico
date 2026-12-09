@@ -5,7 +5,7 @@ const deHex = (s: string) => new Uint8Array(s.match(/../g)!.map((x) => parseInt(
 
 async function derivar(senha: string, sal: Uint8Array, iteracoes: number): Promise<string> {
   const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sal, iterations: iteracoes }, chave, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sal as BufferSource, iterations: iteracoes }, chave, 256);
   return hex(bits);
 }
 

@@ -1,26 +1,7 @@
 import "server-only";
+import { CATEGORIAS_PADRAO as CATEGORIAS } from "@/dominio/categorias-padrao";
 import { novoId, sql, um } from "@/lib/db";
 
-const CATEGORIAS: [string, "despesa" | "receita", string][] = [
-  ["Moradia", "despesa", "#6366f1"],
-  ["Mercado", "despesa", "#14b8a6"],
-  ["Alimentação fora", "despesa", "#f97316"],
-  ["Transporte/Carro", "despesa", "#3b82f6"],
-  ["Saúde", "despesa", "#ef4444"],
-  ["Educação", "despesa", "#8b5cf6"],
-  ["Lazer", "despesa", "#ec4899"],
-  ["Assinaturas", "despesa", "#06b6d4"],
-  ["Vestuário", "despesa", "#a855f7"],
-  ["Pets", "despesa", "#84cc16"],
-  ["Presentes", "despesa", "#f43f5e"],
-  ["Dívidas", "despesa", "#b91c1c"],
-  ["Juros e tarifas", "despesa", "#78716c"],
-  ["Outros", "despesa", "#64748b"],
-  ["Salário", "receita", "#22c55e"],
-  ["Extra", "receita", "#10b981"],
-  ["Rendimentos", "receita", "#0ea5e9"],
-  ["Outros", "receita", "#64748b"],
-];
 
 const nomeOu = (n: string, padrao: string) => n.trim() || padrao;
 

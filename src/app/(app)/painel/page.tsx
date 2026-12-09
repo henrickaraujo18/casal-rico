@@ -1,3 +1,4 @@
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Anel } from "@/componentes/Anel";
@@ -9,13 +10,11 @@ import { MapaCalor } from "@/componentes/MapaCalor";
 import { Rosca } from "@/componentes/Rosca";
 import { COR_NIVEL, Semaforo, TITULO_NIVEL } from "@/componentes/Semaforo";
 import { gerarRecorrenciasPendentes, pendentesConfirmacaoCom } from "@/dados/recorrencias";
-import { clienteServidor } from "@/lib/supabase/servidor";
 import { ConfirmarReceitas } from "./ConfirmarReceitas";
 import { SeletorMes } from "@/componentes/SeletorMes";
 import { Sparkline } from "@/componentes/Sparkline";
 import { Vidro } from "@/componentes/Vidro";
 import { dadosDoPainel, type Kpi } from "@/dados/painel";
-import { obterSessao } from "@/dados/sessao";
 import { diaMesCurto, hojeSP, indiceMes } from "@/dominio/datas";
 import { formatBRL, formatBRLCurto } from "@/dominio/dinheiro";
 
@@ -54,7 +53,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
   const mes = p.mes && Number.isInteger(Number(p.mes)) ? Number(p.mes) : indiceMes(hojeSP());
   const quem = sessao.membros.some((m) => m.id === p.quem) ? p.quem : undefined;
   await gerarRecorrenciasPendentes();
-  const [d, pendentes] = await Promise.all([dadosDoPainel(mes, quem), pendentesConfirmacaoCom(await clienteServidor())]);
+  const [d, pendentes] = await Promise.all([dadosDoPainel(mes, quem), pendentesConfirmacaoCom(await exigirContexto())]);
   const cor = COR_NIVEL[d.nivel];
   const sobra = d.entrou - d.saiu;
   const nomeDe = (id: string) => (id === sessao.membro.id ? "Você" : sessao.membros.find((m) => m.id === id)?.nome ?? "");

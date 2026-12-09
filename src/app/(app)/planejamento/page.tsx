@@ -1,14 +1,13 @@
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { redirect } from "next/navigation";
 import { Anel } from "@/componentes/Anel";
 import { Barra } from "@/componentes/Barra";
 import { FormAcao } from "@/componentes/FormAcao";
 import { listarCadastrosCom } from "@/dados/cadastros";
 import { dadosPlanejamentoCom } from "@/dados/planejamento";
-import { obterSessao } from "@/dados/sessao";
 import { contaPadrao } from "@/dominio/contas";
 import { diaMesCurto, hojeSP } from "@/dominio/datas";
 import { formatBRL } from "@/dominio/dinheiro";
-import { clienteServidor } from "@/lib/supabase/servidor";
 import {
   aportarObjetivo,
   pagarParcelaDivida,
@@ -32,7 +31,7 @@ const dataCurta = (d: string) => `${diaMesCurto(d)}/${d.slice(2, 4)}`;
 export default async function Planejamento() {
   const sessao = await obterSessao();
   if (!sessao) redirect("/entrar");
-  const sb = await clienteServidor();
+  const sb = await exigirContexto();
   const hoje = hojeSP();
   const [cad, d] = await Promise.all([listarCadastrosCom(sb), dadosPlanejamentoCom(sb, hoje)]);
   const despesas = cad.categorias.filter((c) => c.tipo === "despesa");

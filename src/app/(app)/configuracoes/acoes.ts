@@ -1,5 +1,6 @@
 "use server";
 
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,17 +11,15 @@ import {
   salvarCategoriaCom,
   salvarContaCom,
 } from "@/dados/cadastros";
-import { obterSessao } from "@/dados/sessao";
 import { parseValor } from "@/dominio/dinheiro";
 import type { Terceiro } from "@/dominio/tipos";
-import { clienteServidor } from "@/lib/supabase/servidor";
 
 export type Estado = { erro?: string; ok?: string; url?: string };
 
 async function contexto() {
   const s = await obterSessao();
   if (!s) redirect("/entrar");
-  return { sb: await clienteServidor(), casaId: s.casaId };
+  return { sb: await exigirContexto(), casaId: s.casaId };
 }
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -47,10 +46,10 @@ async function executar(fn: () => Promise<unknown>, ok: string): Promise<Estado>
 }
 
 export async function salvarConta(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   return executar(
     () =>
-      salvarContaCom(sb, casaId, {
+      salvarContaCom(sb, {
         id: opcional(f, "id") ?? undefined,
         nome: texto(f, "nome"),
         tipo: texto(f, "tipo") as "corrente",
@@ -63,10 +62,10 @@ export async function salvarConta(_: Estado, f: FormData): Promise<Estado> {
 }
 
 export async function salvarCartao(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   return executar(
     () =>
-      salvarCartaoCom(sb, casaId, {
+      salvarCartaoCom(sb, {
         id: opcional(f, "id") ?? undefined,
         nome: texto(f, "nome"),
         diaFechamento: Number(texto(f, "diaFechamento")),
@@ -81,10 +80,10 @@ export async function salvarCartao(_: Estado, f: FormData): Promise<Estado> {
 }
 
 export async function salvarCategoria(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   return executar(
     () =>
-      salvarCategoriaCom(sb, casaId, {
+      salvarCategoriaCom(sb, {
         id: opcional(f, "id") ?? undefined,
         nome: texto(f, "nome"),
         tipo: texto(f, "tipo") as "despesa",
@@ -96,8 +95,8 @@ export async function salvarCategoria(_: Estado, f: FormData): Promise<Estado> {
 
 /** Usada também pelo Lançar: cria (ou reaproveita) um terceiro pelo nome. */
 export async function criarTerceiro(nome: string): Promise<Terceiro> {
-  const { sb, casaId } = await contexto();
-  const t = await criarTerceiroCom(sb, casaId, nome);
+  const { sb } = await contexto();
+  const t = await criarTerceiroCom(sb, nome);
   revalidatePath("/", "layout");
   return t;
 }
@@ -108,8 +107,8 @@ export async function acaoCriarTerceiro(_: Estado, f: FormData): Promise<Estado>
 
 /** Gera o convite e devolve a URL para enviar ao cônjuge. */
 export async function gerarConvite(email: string): Promise<string> {
-  const { sb, casaId } = await contexto();
-  const token = await criarConviteCom(sb, casaId, email);
+  const { sb } = await contexto();
+  const token = await criarConviteCom(sb, email);
   const h = await headers();
   const origem = h.get("origin") ?? `https://${h.get("host")}`;
   return `${origem}/convite/${token}`;

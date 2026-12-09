@@ -1,8 +1,7 @@
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listarCadastrosCom } from "@/dados/cadastros";
-import { obterSessao } from "@/dados/sessao";
-import { clienteServidor } from "@/lib/supabase/servidor";
 import { Importar } from "./Importar";
 
 export const metadata = { title: "Importar fatura · Finanças do Casal" };
@@ -10,7 +9,7 @@ export const metadata = { title: "Importar fatura · Finanças do Casal" };
 export default async function ImportarFatura({ searchParams }: { searchParams: Promise<{ cartao?: string }> }) {
   const sessao = await obterSessao();
   if (!sessao) redirect("/entrar");
-  const cad = await listarCadastrosCom(await clienteServidor());
+  const cad = await listarCadastrosCom(await exigirContexto());
   const { cartao } = await searchParams;
   if (!cad.cartoes.length)
     return (

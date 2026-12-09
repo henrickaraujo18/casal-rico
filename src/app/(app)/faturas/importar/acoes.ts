@@ -1,11 +1,10 @@
 "use server";
 
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { confirmarImportacaoCom, type LinhaConfirmada } from "@/dados/importacao";
-import { obterSessao } from "@/dados/sessao";
 import type { FaturaLida } from "@/dominio/importacao-arquivos";
-import { clienteServidor } from "@/lib/supabase/servidor";
 
 export async function confirmarImportacao(
   cartaoId: string,
@@ -14,7 +13,7 @@ export async function confirmarImportacao(
 ): Promise<{ ok: true; n: number } | { ok: false; erro: string }> {
   if (!(await obterSessao())) redirect("/entrar");
   try {
-    const n = await confirmarImportacaoCom(await clienteServidor(), { cartaoId, fatura, linhas });
+    const n = await confirmarImportacaoCom(await exigirContexto(), { cartaoId, fatura, linhas });
     revalidatePath("/", "layout");
     return { ok: true, n };
   } catch (e) {

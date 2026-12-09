@@ -1,5 +1,6 @@
 "use server";
 
+import { exigirContexto, obterSessao } from "@/dados/sessao";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -10,17 +11,15 @@ import {
   salvarObjetivoCom,
 } from "@/dados/planejamento";
 import { alternarRecorrenciaCom, confirmarValorCom, excluirRecorrenciaCom, salvarRecorrenciaCom } from "@/dados/recorrencias";
-import { obterSessao } from "@/dados/sessao";
 import { formatBRL } from "@/dominio/dinheiro";
 import type { FormaPagamento } from "@/dominio/tipos";
-import { clienteServidor } from "@/lib/supabase/servidor";
 
 type Estado = { erro?: string; ok?: string };
 
 async function contexto() {
   const s = await obterSessao();
   if (!s) redirect("/entrar");
-  return { sb: await clienteServidor(), casaId: s.casaId, membroId: s.membro.id };
+  return { sb: await exigirContexto(), casaId: s.casaId, membroId: s.membro.id };
 }
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -38,15 +37,15 @@ async function executar(fn: () => Promise<string | void>, ok: string): Promise<E
 }
 
 export async function salvarLimite(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   const categoriaId = texto(f, "categoriaId");
   if (!categoriaId) return { erro: "Escolha a categoria" };
-  return executar(() => salvarLimiteCom(sb, casaId, categoriaId, texto(f, "valor")), texto(f, "valor") ? "Limite salvo" : "Limite removido");
+  return executar(() => salvarLimiteCom(sb, categoriaId, texto(f, "valor")), texto(f, "valor") ? "Limite salvo" : "Limite removido");
 }
 
 export async function salvarObjetivo(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
-  return executar(() => salvarObjetivoCom(sb, casaId, { nome: texto(f, "nome"), alvoTexto: texto(f, "alvo"), prazo: opcional(f, "prazo") }).then(() => {}), "Objetivo criado");
+  const { sb } = await contexto();
+  return executar(() => salvarObjetivoCom(sb, { nome: texto(f, "nome"), alvoTexto: texto(f, "alvo"), prazo: opcional(f, "prazo") }).then(() => {}), "Objetivo criado");
 }
 
 export async function aportarObjetivo(_: Estado, f: FormData): Promise<Estado> {
@@ -55,10 +54,10 @@ export async function aportarObjetivo(_: Estado, f: FormData): Promise<Estado> {
 }
 
 export async function salvarDivida(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   return executar(
     () =>
-      salvarDividaCom(sb, casaId, {
+      salvarDividaCom(sb, {
         nome: texto(f, "nome"),
         saldoTexto: texto(f, "saldo"),
         parcelaTexto: texto(f, "parcela"),
@@ -76,11 +75,11 @@ export async function pagarParcelaDivida(_: Estado, f: FormData): Promise<Estado
 }
 
 export async function salvarRecorrencia(_: Estado, f: FormData): Promise<Estado> {
-  const { sb, casaId } = await contexto();
+  const { sb } = await contexto();
   const forma = texto(f, "forma") as FormaPagamento;
   return executar(
     () =>
-      salvarRecorrenciaCom(sb, casaId, {
+      salvarRecorrenciaCom(sb, {
         tipo: texto(f, "tipo") === "receita" ? "receita" : "despesa",
         descricao: texto(f, "descricao"),
         valorTexto: texto(f, "valor"),
