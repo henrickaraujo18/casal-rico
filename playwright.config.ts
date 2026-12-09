@@ -8,5 +8,5 @@ export default defineConfig({
     baseURL: `http://localhost:${porta}`,
     launchOptions: { executablePath: process.env.PW_CHROMIUM ?? "/opt/pw-browsers/chromium" },
   },
-  webServer: { command: `npx next dev -p ${porta}`, url: `http://localhost:${porta}/`, reuseExistingServer: true, timeout: 120_000 },
+  webServer: { command: `npx next dev -p ${porta}`, url: `http://localhost:${porta}/entrar`, reuseExistingServer: true, timeout: 120_000 },
 });
