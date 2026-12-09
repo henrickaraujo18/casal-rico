@@ -229,3 +229,4 @@ details summary{cursor:pointer;color:var(--tl);font-weight:700;font-size:14px;pa
 details.editar summary{cursor:pointer;color:var(--mut);font-size:13px;min-height:44px;display:flex;align-items:center}
 .topo-pagina{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .topo-pagina h1{margin:0;font-size:24px}
+.opt-campo{display:grid;gap:5px}

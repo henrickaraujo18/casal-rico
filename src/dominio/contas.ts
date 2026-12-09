@@ -1,4 +1,4 @@
-import type { DataISO, Lancamento } from "./tipos";
+import type { Conta, DataISO, FormaPagamento, Lancamento } from "./tipos";
 
 /**
  * Saldo da conta na data `ate`. Entradas: receita e recebimento de terceiro (na conta de
@@ -35,3 +35,21 @@ export function ajusteParaConferir(saldoCalculado: number, saldoReal: number): n
   const d = saldoReal - saldoCalculado;
   return d === 0 ? null : d;
 }
+
+/** Pix e débito: conta principal do membro (ou a principal conjunta); dinheiro: Carteira do membro. */
+export function contaPadrao(forma: FormaPagamento, membroId: string, contas: Conta[]): string {
+  if (forma === "dinheiro") {
+    const din = contas.filter((c) => c.tipo === "dinheiro");
+    return (din.find((c) => c.donoMembroId === membroId) ?? din.find((c) => !c.donoMembroId) ?? din[0] ?? contas[0])?.id ?? "";
+  }
+  const banco = contas.filter((c) => c.tipo !== "dinheiro");
+  return (
+    banco.find((c) => c.principal && c.donoMembroId === membroId) ??
+    banco.find((c) => c.principal && !c.donoMembroId) ??
+    banco.find((c) => c.donoMembroId === membroId) ??
+    banco.find((c) => !c.donoMembroId) ??
+    banco[0] ??
+    contas[0]
+  )?.id ?? "";
+}
+

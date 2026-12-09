@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+import { admin, apagarSessao, entrarComo, type Sessao } from "./ajuda";
+
+let sessao: Sessao | undefined;
+test.beforeEach(async ({ context }) => {
+  sessao = await entrarComo(context);
+  await admin.from("cartoes").insert({ casa_id: sessao.casaId, nome: "Nubank", dia_fechamento: 3, dia_vencimento: 10 });
+});
+test.afterEach(async () => apagarSessao(sessao));
+
+test("lança no crédito em 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/lancar");
+  await page.getByLabel("Valor").fill("87,50");
+  await page.getByRole("button", { name: "Nubank" }).click();
+  await page.getByRole("button", { name: "Mercado" }).click();
+  const aviso = page.locator(".hint");
+  await expect(aviso).toContainText("fecha");
+  await expect(aviso).toContainText("vence");
+  await page.getByRole("button", { name: "Salvar gasto" }).click();
+  await expect(page.locator(".toast")).toContainText("Salvo.");
+  await expect(page.getByLabel("Valor")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const { data } = await admin.from("lancamentos").select("valor, forma").eq("casa_id", sessao!.casaId!);
+  expect(data).toEqual([{ valor: 8750, forma: "credito" }]);
+});
+
+test("valor vazio mostra erro e não salva", async ({ page }) => {
+  await page.goto("/lancar");
+  await page.getByRole("button", { name: "Mercado" }).click();
+  await page.getByRole("button", { name: "Salvar gasto" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Digite o valor do gasto." })).toBeVisible();
+});

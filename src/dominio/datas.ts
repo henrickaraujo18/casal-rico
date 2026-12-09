@@ -73,3 +73,10 @@ export function rotuloMes(indice: number): string {
   const ano = Math.floor(indice / 12);
   return `${MESES[indice - ano * 12]} ${ano}`;
 }
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2027-01-10" → "10/jan". */
+export function diaMesCurto(d: DataISO): string {
+  return `${d.slice(8, 10)}/${MESES_CURTOS[Number(d.slice(5, 7)) - 1]}`;
+}
