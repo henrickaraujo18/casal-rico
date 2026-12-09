@@ -85,3 +85,8 @@ describe("ajudas de fatura", () => {
     expect(saldoFaturasParciais(fs, t, indiceMes("2026-11-01"))).toBe(0);
   });
 });
+
+test("saldoFaturasParciais calcula pelos totais, não pelo status gravado", () => {
+  const totais = new Map([["f1", { total: 50000, pago: 20000 }]]);
+  expect(saldoFaturasParciais([{ id: "f1", vencimento: "2026-12-10", status: "paga" }], totais, indiceMes("2026-12-01"))).toBe(30000);
+});

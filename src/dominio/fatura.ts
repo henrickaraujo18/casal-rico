@@ -73,7 +73,7 @@ export function totaisPorFatura(l: Lancamento[]): Map<string, { total: number; p
   return m;
 }
 
-/** Soma do que falta pagar nas faturas pagas em parte (seção 8.4.1) que venceram até o mês. */
+/** Soma do que falta pagar nas faturas pagas em parte (seção 8.4.1) que venceram até o mês, pelos totais. */
 export function saldoFaturasParciais(
   faturas: { id: string; vencimento: DataISO; status: string }[],
   totais: Map<string, { total: number; pago: number }>,
@@ -81,7 +81,7 @@ export function saldoFaturasParciais(
 ): number {
   let s = 0;
   for (const f of faturas) {
-    if (f.status === "paga" || indiceMes(f.vencimento) > mes) continue;
+    if (indiceMes(f.vencimento) > mes) continue; // status gravado não manda: vale o que foi pago
     const t = totais.get(f.id);
     if (t && t.pago > 0 && t.pago < t.total) s += t.total - t.pago;
   }

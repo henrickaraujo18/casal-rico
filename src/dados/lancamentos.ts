@@ -1,4 +1,5 @@
 import "server-only";
+import { todosLancamentosCom } from "./consultas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { diaMesCurto, hojeSP, indiceMes } from "@/dominio/datas";
 import { parseValor } from "@/dominio/dinheiro";
@@ -6,7 +7,6 @@ import { gerarParcelas } from "@/dominio/fatura";
 import type { Conta, DataISO, FormaPagamento } from "@/dominio/tipos";
 import type { Cadastros } from "./cadastros";
 import { contaPadrao, saldoConta } from "@/dominio/contas";
-import { SELECT_LANCAMENTO, linhaParaLancamento, type LinhaLancamento } from "./mapear";
 
 export { contaPadrao };
 
@@ -123,12 +123,8 @@ export async function categoriasMaisUsadasCom(sb: SupabaseClient, membroId: stri
 }
 
 /** Saldo atual de cada conta (id → centavos) até hoje. */
+/** Saldo de cada conta (id → centavos). Usa a leitura paginada: o PostgREST corta em 1000 linhas. */
 export async function saldosDasContasCom(sb: SupabaseClient, contas: Conta[], hoje: DataISO = hojeSP()) {
-  const { data } = await sb
-    .from("lancamentos")
-    .select(SELECT_LANCAMENTO)
-    .or("conta_id.not.is.null,conta_destino_id.not.is.null")
-    .lte("data", hoje);
-  const l = (data ?? []).map((r) => linhaParaLancamento(r as LinhaLancamento));
+  const l = await todosLancamentosCom(sb);
   return Object.fromEntries(contas.map((c) => [c.id, saldoConta(c.id, c.saldoInicial, l, hoje)]));
 }

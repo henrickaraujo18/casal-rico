@@ -71,3 +71,17 @@ test("mover lançamento para a fatura seguinte e voltar", async () => {
   expect(proximas).toHaveLength(4);
   expect(proximas[0]).toMatchObject({ fechamento: "2027-01-03", total: 1000 });
 });
+
+test("fatura paga volta a ficar a pagar se o pagamento é excluído ou entra compra nova", async () => {
+  const { excluirLancamentoCom } = await import("@/dados/extrato");
+  let r = (await resumoCartoesCom(u.cliente, HOJE))[0];
+  expect(r.fechadaAPagar).toBeNull();
+  const fid = r.ultimaFechada!.id!;
+  const usadoAntes = r.limiteUsado;
+  const { data: pg } = await u.cliente.from("lancamentos").select("id, valor").eq("fatura_id", fid).eq("tipo", "transferencia");
+  const ultimo = pg!.at(-1)!;
+  await excluirLancamentoCom(u.cliente, ultimo.id, "esta");
+  r = (await resumoCartoesCom(u.cliente, HOJE))[0];
+  expect(r.fechadaAPagar).toMatchObject({ id: fid, status: "fechada" });
+  expect(r.limiteUsado).toBe(usadoAntes + Number(ultimo.valor));
+});

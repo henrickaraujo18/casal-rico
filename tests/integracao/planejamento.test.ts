@@ -74,3 +74,10 @@ test("limites e objetivos", async () => {
   await salvarLimiteCom(u.cliente, casa, mercado, "");
   expect((await dadosPlanejamentoCom(u.cliente, "2027-01-10")).limites).toEqual([]);
 });
+
+test("aportes simultâneos dos dois não se perdem", async () => {
+  const o = await salvarObjetivoCom(u.cliente, casa, { nome: "Viagem", alvoTexto: "5.000", prazo: null });
+  await Promise.all(Array.from({ length: 8 }, () => aportarObjetivoCom(u.cliente, o.id, "100")));
+  const d = await dadosPlanejamentoCom(u.cliente, "2027-01-10");
+  expect(d.objetivos.find((x) => x.id === o.id)!.aportes).toBe(80000);
+});

@@ -2,14 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { destinoSeguro } from "@/lib/destino";
 import { clienteServidor } from "@/lib/supabase/servidor";
 
 export type EstadoEntrar = { erro?: string; ok?: string; email?: string };
 
-function destinoSeguro(volta: FormDataEntryValue | null): string {
-  const v = typeof volta === "string" ? volta : "";
-  return v.startsWith("/") && !v.startsWith("//") ? v : "/painel";
-}
 
 function traduzir(msg: string): string {
   if (/invalid login credentials/i.test(msg)) return "E-mail ou senha incorretos.";

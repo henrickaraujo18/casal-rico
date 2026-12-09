@@ -87,7 +87,7 @@ export async function dadosDoPainelCom(
     sb.from("objetivos").select("nome, valor_alvo, prazo, aportes").order("criado_em"),
     sb.from("dividas").select("nome, saldo_devedor, parcela, data_final").order("criado_em"),
     sb.from("recorrencias").select("modelo").eq("ativa", true),
-    sb.from("faturas").select("id, cartao_id, fechamento, vencimento, status").neq("status", "paga"),
+    sb.from("faturas").select("id, cartao_id, fechamento, vencimento, status"),
   ]);
   const f: Filtro = membroId ? { membroId } : {};
 
@@ -99,7 +99,7 @@ export async function dadosDoPainelCom(
     .filter((r) => r.modelo?.tipo === "receita" && (!membroId || r.modelo?.membroId === membroId))
     .reduce((s, r) => s + Number(r.modelo.valor ?? 0), 0);
 
-  // faturas não pagas: uso do limite (total − pago) e saldo de faturas pagas em parte
+  // uso do limite (total − pago, pelos totais e não pelo status gravado) e saldo de faturas pagas em parte
   const faturasAbertas = (fat.data ?? []) as { id: string; cartao_id: string; fechamento: string; vencimento: string; status: string }[];
   const totais = totaisPorFatura(l);
   const totalFatura = new Map<string, number>();
@@ -215,7 +215,7 @@ export async function dadosDoPainelCom(
 
   const proximasFaturas = cad.cartoes.map((c) => {
     const doCartao = faturasAbertas
-      .filter((x) => x.cartao_id === c.id && x.vencimento >= hoje)
+      .filter((x) => x.cartao_id === c.id && x.vencimento >= hoje && ((totalFatura.get(x.id) ?? 0) > 0 || x.fechamento > hoje))
       .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
     if (doCartao) return { cartao: c.nome, cor: c.cor, fechamento: doCartao.fechamento, vencimento: doCartao.vencimento, total: totalFatura.get(doCartao.id) ?? 0 };
     const prev = faturaDaCompra(c, hoje);

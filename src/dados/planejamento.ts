@@ -42,10 +42,8 @@ export async function salvarObjetivoCom(sb: SupabaseClient, casaId: string, e: {
 
 export async function aportarObjetivoCom(sb: SupabaseClient, id: string, valorTexto: string) {
   const v = valorOuErro(valorTexto);
-  const { data: o } = await sb.from("objetivos").select("aportes").eq("id", id).single();
-  if (!o) throw new Error("Objetivo não encontrado");
-  const { error } = await sb.from("objetivos").update({ aportes: Number(o.aportes) + v }).eq("id", id);
-  if (error) throw new Error("Não foi possível guardar");
+  const { error } = await sb.rpc("aportar_objetivo", { objetivo: id, valor: v });
+  if (error) throw new Error(error.message.includes("não encontrado") ? "Objetivo não encontrado" : "Não foi possível guardar");
 }
 
 export async function salvarDividaCom(sb: SupabaseClient, casaId: string, e: { nome: string; saldoTexto: string; parcelaTexto: string; dataFinal: DataISO | null }) {
