@@ -33,3 +33,18 @@ test("valor vazio mostra erro e não salva", async ({ page }) => {
   await page.getByRole("button", { name: "Salvar gasto" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Digite o valor do gasto." })).toBeVisible();
 });
+
+test("nome de nova pessoa digitado conta mesmo sem tocar em Adicionar", async ({ page }) => {
+  const eu = (await admin.from("membros").select("id").eq("casa_id", sessao!.casaId!).single()).data!.id;
+  await admin.from("contas").insert({ casa_id: sessao!.casaId, nome: "Inter conta", tipo: "corrente", dono_membro_id: eu, saldo_inicial: 0, principal: true });
+  await page.goto("/lancar");
+  await page.getByLabel("Valor").fill("50");
+  await page.getByRole("button", { name: "Pix" }).click();
+  await page.getByRole("button", { name: "Saúde" }).click();
+  await page.getByLabel("É de terceiro?").selectOption("+");
+  await page.getByLabel("Nome da nova pessoa").fill("Mãe");
+  await page.getByRole("button", { name: "Salvar gasto" }).click();
+  await expect(page.locator(".toast")).toContainText('Fica em "A receber" de Mãe');
+  const { data } = await admin.from("lancamentos").select("terceiro:terceiros(nome)").eq("casa_id", sessao!.casaId!);
+  expect(data).toEqual([{ terceiro: { nome: "Mãe" } }]);
+});

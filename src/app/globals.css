@@ -272,3 +272,4 @@ nav .mais-btn svg{fill:currentColor;stroke:none}
 details.botoes summary{min-height:40px}
 .drop.on{border-style:solid;background:color-mix(in srgb,var(--tl) 12%,var(--gl2))}
 .hint .dif{color:var(--bad);font-weight:700}
+@media(max-width:899px){nav.gl{bottom:calc(10px + env(safe-area-inset-bottom))}}

@@ -144,22 +144,32 @@ export function FormularioLancamento({
     if (t === "receita" && cad.cartoes.some((c) => c.id === forma)) setForma("pix");
   }
 
-  async function adicionarPessoa() {
+  /** Cria a pessoa digitada e a escolhe; devolve o id (null se nada digitado ou falhou). */
+  async function adicionarPessoa(): Promise<string | null> {
     const nome = (novaPessoa ?? "").trim();
-    if (!nome) return;
+    if (!nome) return null;
     try {
       const t = await criarTerceiro(nome);
       setTerceiros((l) => (l.some((x) => x.id === t.id) ? l : [...l, t].sort((a, b) => a.nome.localeCompare(b.nome))));
       setTerceiroId(t.id);
       setNovaPessoa(null);
+      return t.id;
     } catch {
       setErro("Não foi possível adicionar a pessoa.");
+      return null;
     }
   }
 
   function salvar() {
     setErro("");
     iniciar(async () => {
+      // nome digitado em "nova pessoa" sem tocar em Adicionar: cria antes de salvar
+      let terceiro = terceiroId;
+      if (novaPessoa?.trim()) {
+        const id = await adicionarPessoa();
+        if (!id) return;
+        terceiro = id;
+      }
       const r = await criarLancamento({
         tipo,
         valorTexto: valor,
@@ -170,7 +180,7 @@ export function FormularioLancamento({
         data,
         parcelas: cartao ? parcelas : 1,
         descricao,
-        terceiroId: terceiroId || undefined,
+        terceiroId: terceiro || undefined,
         membroId,
       });
       if (!r.ok) {
