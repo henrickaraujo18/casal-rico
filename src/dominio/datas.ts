@@ -54,9 +54,9 @@ export function somarMeses(d: DataISO, n: number): DataISO {
 
 function diasDesdeEpoca(d: DataISO): number {
   // algoritmo de dias civis (Howard Hinnant), só aritmética inteira
-  let [a, m, dia] = partes(d);
-  m += 1;
-  a -= m <= 2 ? 1 : 0;
+  const [ano, mes0, dia] = partes(d);
+  const m = mes0 + 1;
+  const a = ano - (m <= 2 ? 1 : 0);
   const era = Math.floor(a / 400);
   const yoe = a - era * 400;
   const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + dia - 1;

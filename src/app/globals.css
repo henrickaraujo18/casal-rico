@@ -198,3 +198,16 @@ input[type=file]{max-width:100%}
 details summary{cursor:pointer;color:var(--tl);font-weight:700;font-size:14px;padding:8px 0;min-height:44px;display:flex;align-items:center}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.ln{stroke-dashoffset:0}.ar{opacity:1}}
+
+/* ---- adições do app (fora do protótipo) ---- */
+.cartao-auth{max-width:420px;margin:8vh auto 32px;padding:26px 22px;display:grid;gap:14px}
+.cartao-auth h1{margin:0;font-size:24px;font-weight:800}
+.cartao-auth form{display:grid;gap:12px}
+.cartao-auth .sub{color:var(--mut);margin:0}
+.aviso{border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.aviso.erro{background:rgb(239 68 68/.12);color:var(--bad)}
+.aviso.ok{background:rgb(34 197 94/.12);color:var(--ok)}
+.btn.sec{background:var(--gl2);color:var(--ink);box-shadow:none;border:1px solid var(--edge)}
+.btn[disabled]{opacity:.6}
+.linha-botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.auth-wrap{position:relative;z-index:1;padding:16px}

@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-};
+// Todas as telas mostram dados do usuário logado: renderização dinâmica clássica,
+// sem Cache Components (nada aqui é pré-renderizável).
+const nextConfig: NextConfig = {};
 
 export default nextConfig;
