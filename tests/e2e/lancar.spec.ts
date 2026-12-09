@@ -49,3 +49,15 @@ test("nome de nova pessoa digitado conta mesmo sem tocar em Adicionar", async ({
   const r = await (await db()).prepare("select t.nome from lancamentos l join terceiros t on t.id = l.terceiro_id where l.casa_id = ?").bind(sessao!.casaId!).all();
   expect(r.results).toEqual([{ nome: "Mãe" }]);
 });
+
+test("sem cartão cadastrado, Lançar leva ao cadastro do cartão", async ({ page, context }) => {
+  const s = await entrarComo(context);
+  try {
+    await page.goto("/lancar");
+    await page.getByRole("link", { name: "+ Cartão de crédito" }).click();
+    await expect(page).toHaveURL(/\/configuracoes#s-cartoes/);
+    await expect(page.getByRole("heading", { name: "Cartões" })).toBeVisible();
+  } finally {
+    await apagarSessao(s);
+  }
+});

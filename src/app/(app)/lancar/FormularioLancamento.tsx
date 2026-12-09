@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { criarTerceiro } from "@/app/(app)/configuracoes/acoes";
@@ -249,6 +250,11 @@ export function FormularioLancamento({
                   {c.nome}
                 </button>
               ))}
+            {tipo === "despesa" && cad.cartoes.length === 0 && (
+              <Link className="chip" href="/configuracoes#s-cartoes">
+                + Cartão de crédito
+              </Link>
+            )}
           </div>
 
           <div className="lbl">Categoria</div>
