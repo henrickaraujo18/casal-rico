@@ -69,7 +69,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 1: Base do projeto e casca visual
+### Task 1: Base do projeto e casca visual
 
 **Arquivos:**
 - Criar: o projeto Next.js na raiz do repositório (que já tem `docs/` e `prototipo/`), `vitest.config.ts`, `playwright.config.ts`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/(app)/layout.tsx`, `src/componentes/Navegacao.tsx`, `src/componentes/FundoLuzes.tsx`, `.env.example`
@@ -87,7 +87,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 2: Dinheiro e datas
+### Task 2: Dinheiro e datas
 
 **Arquivos:**
 - Criar: `src/dominio/tipos.ts`, `src/dominio/dinheiro.ts`, `src/dominio/datas.ts`
@@ -123,7 +123,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 3: Regras de fatura e parcelas
+### Task 3: Regras de fatura e parcelas
 
 **Arquivos:**
 - Criar: `src/dominio/fatura.ts`
@@ -154,7 +154,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 4: Indicadores do painel
+### Task 4: Indicadores do painel
 
 **Arquivos:**
 - Criar: `src/dominio/indicadores.ts`; acrescentar `Lancamento` em `src/dominio/tipos.ts`
@@ -199,7 +199,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 5: Saldo de conta e terceiros
+### Task 5: Saldo de conta e terceiros
 
 **Arquivos:**
 - Criar: `src/dominio/contas.ts`, `src/dominio/terceiros.ts`
@@ -227,7 +227,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 6: Importação — classificar linhas e ler CSV/OFX
+### Task 6: Importação — classificar linhas e ler CSV/OFX
 
 **Arquivos:**
 - Criar: `src/dominio/importacao.ts`, `src/dominio/importacao-arquivos.ts`
@@ -260,7 +260,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 7: Banco de dados, RLS e categorias padrão
+### Task 7: Banco de dados, RLS e categorias padrão
 
 **Arquivos:**
 - Criar: `supabase/migrations/0001_esquema.sql`, `supabase/migrations/0002_rls.sql`, `supabase/migrations/0003_funcoes.sql`, `src/lib/supabase/servidor.ts`, `src/lib/supabase/navegador.ts`, `src/middleware.ts`, `src/dados/mapear.ts`
@@ -304,7 +304,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 8: Login, casa e convite
+### Task 8: Login, casa e convite
 
 **Arquivos:**
 - Criar: `src/app/(auth)/entrar/page.tsx`, `src/app/(auth)/entrar/acoes.ts`, `src/app/(auth)/criar-casa/page.tsx`, `src/app/(auth)/convite/[token]/page.tsx`, `src/app/auth/callback/route.ts`, `src/dados/sessao.ts`
@@ -322,7 +322,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 9: Configurações — contas, cartões, categorias, terceiros, membros
+### Task 9: Configurações — contas, cartões, categorias, terceiros, membros
 
 **Arquivos:**
 - Criar: `src/app/(app)/configuracoes/page.tsx`, `src/app/(app)/configuracoes/acoes.ts`, `src/dados/cadastros.ts`
@@ -341,7 +341,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 10: Lançar
+### Task 10: Lançar
 
 **Arquivos:**
 - Criar: `src/app/(app)/lancar/page.tsx`, `src/app/(app)/lancar/FormularioLancamento.tsx` (client), `src/app/(app)/lancar/acoes.ts`, `src/dados/lancamentos.ts`
@@ -377,7 +377,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 11: Extrato
+### Task 11: Extrato
 
 **Arquivos:**
 - Criar: `src/app/(app)/extrato/page.tsx`, `src/app/(app)/extrato/acoes.ts`, `src/componentes/SeletorMes.tsx`, `src/componentes/FiltroPessoa.tsx`
@@ -404,7 +404,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 12: Componentes visuais e Painel
+### Task 12: Componentes visuais e Painel
 
 **Arquivos:**
 - Criar em `src/componentes/`: `Vidro.tsx`, `ContaAnimada.tsx`, `Anel.tsx`, `Sparkline.tsx`, `Rosca.tsx`, `GraficoEntradasSaidas.tsx`, `MapaCalor.tsx`, `Barra.tsx`, `Semaforo.tsx`
@@ -454,7 +454,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 13: Faturas — ver, pagar, mover lançamento
+### Task 13: Faturas — ver, pagar, mover lançamento
 
 **Arquivos:**
 - Criar: `src/app/(app)/faturas/page.tsx`, `src/app/(app)/faturas/acoes.ts`, `src/componentes/CartaoVisual.tsx`, `src/dados/faturas.ts`
@@ -485,7 +485,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 14: Contas e conferir saldo
+### Task 14: Contas e conferir saldo
 
 **Arquivos:**
 - Criar: `src/app/(app)/contas/page.tsx`, `src/app/(app)/contas/acoes.ts`
@@ -507,7 +507,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 15: Planejamento — limites, objetivos, dívidas, recorrências
+### Task 15: Planejamento — limites, objetivos, dívidas, recorrências
 
 **Arquivos:**
 - Criar: `src/app/(app)/planejamento/page.tsx`, `src/app/(app)/planejamento/acoes.ts`, `src/dominio/recorrencias.ts`, `src/dados/recorrencias.ts`
@@ -536,7 +536,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 16: A receber (terceiros)
+### Task 16: A receber (terceiros)
 
 **Arquivos:**
 - Criar: `src/app/(app)/receber/page.tsx`, `src/app/(app)/receber/acoes.ts`
@@ -554,7 +554,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 17: Importar fatura (PDF com Claude, CSV, OFX)
+### Task 17: Importar fatura (PDF com Claude, CSV, OFX)
 
 **Arquivos:**
 - Criar: `src/lib/anthropic/ler-fatura.ts`, `src/app/api/importar/route.ts`, `src/app/(app)/faturas/importar/page.tsx`, `src/app/(app)/faturas/importar/Revisao.tsx`, `src/app/(app)/faturas/importar/acoes.ts`
@@ -588,7 +588,7 @@ tests/                     Vitest (unidade e integração) e Playwright (e2e)
 
 ---
 
-### Tarefa 18: Site instalável, teste de fumaça e publicação
+### Task 18: Site instalável, teste de fumaça e publicação
 
 **Arquivos:**
 - Criar: `src/app/manifest.ts`, `public/icone-192.png`, `public/icone-512.png`, `public/icone-maskable-512.png`, `tests/e2e/fumaca.spec.ts`
