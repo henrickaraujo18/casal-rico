@@ -71,7 +71,7 @@ O usuário pediu para partir de algo sólido, aprendendo com soluções comercia
 
 ## 6. Decisões de construção (escolhas do Claude, podem ser corrigidas)
 
-- **Stack:** Next.js (App Router, TypeScript), Supabase (Postgres + Auth + Row Level Security) e deploy na Vercel, tudo nos planos gratuitos. Gráficos com Recharts. PWA instalável.
+- **Stack:** Next.js (App Router, TypeScript), Supabase (Postgres + Auth + Row Level Security) e deploy na Vercel, tudo nos planos gratuitos. Gráficos em SVG próprio, portados do protótipo aprovado (seção 9.1). PWA instalável.
 - **Idioma e formatos:** pt-BR, R$ com vírgula decimal, fuso America/Sao_Paulo.
 - **Valores em centavos** (inteiros) no banco.
 - **Login:** e-mail com link mágico ou senha (Supabase Auth). O primeiro usuário cria a casa e convida o cônjuge por e-mail.
