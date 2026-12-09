@@ -5,7 +5,7 @@ import { todosLancamentosCom } from "./consultas";
 import { saldoConta } from "@/dominio/contas";
 import { diferencaDias, hojeSP, indiceMes, rotuloMes } from "@/dominio/datas";
 import { clienteServidor } from "@/lib/supabase/servidor";
-import { faturaDaCompra } from "@/dominio/fatura";
+import { faturaDaCompra, saldoFaturasParciais as saldoFaturasParciaisDominio, totaisPorFatura } from "@/dominio/fatura";
 import {
   comprometimento,
   gastosDoMes,
@@ -99,14 +99,15 @@ export async function dadosDoPainelCom(
     .filter((r) => r.modelo?.tipo === "receita" && (!membroId || r.modelo?.membroId === membroId))
     .reduce((s, r) => s + Number(r.modelo.valor ?? 0), 0);
 
-  // faturas não pagas: uso do limite e próximas faturas (saldo de faturas parciais entra na Tarefa 13)
-  const faturasAbertas = (fat.data ?? []) as { id: string; cartao_id: string; fechamento: string; vencimento: string }[];
-  const idsAbertas = new Set(faturasAbertas.map((x) => x.id));
+  // faturas não pagas: uso do limite (total − pago) e saldo de faturas pagas em parte
+  const faturasAbertas = (fat.data ?? []) as { id: string; cartao_id: string; fechamento: string; vencimento: string; status: string }[];
+  const totais = totaisPorFatura(l);
   const totalFatura = new Map<string, number>();
-  for (const x of l)
-    if (x.faturaId && idsAbertas.has(x.faturaId) && (x.tipo === "despesa" || x.tipo === "ajuste"))
-      totalFatura.set(x.faturaId, (totalFatura.get(x.faturaId) ?? 0) + x.valor);
-  const saldoFaturasParciais = 0;
+  for (const x of faturasAbertas) {
+    const t = totais.get(x.id);
+    if (t) totalFatura.set(x.id, Math.max(0, t.total - t.pago));
+  }
+  const saldoFaturasParciais = saldoFaturasParciaisDominio(faturasAbertas, totais, mes);
 
   const base = rendaBase(receitasRecorrentes, l, mes, f);
   const s = saude({ l, mes, limites, rendaBase: base, saldoFaturasParciais, f });

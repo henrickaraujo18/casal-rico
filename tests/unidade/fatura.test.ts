@@ -59,3 +59,29 @@ describe("gerarParcelas", () => {
     ]);
   });
 });
+
+import { faturaPorFechamento, saldoFaturasParciais, totaisPorFatura } from "@/dominio/fatura";
+import { lanc } from "./ajuda";
+
+describe("ajudas de fatura", () => {
+  test("faturaPorFechamento", () => {
+    expect(faturaPorFechamento(inter, indiceMes("2027-02-01"))).toEqual({ fechamento: "2027-02-25", vencimento: "2027-03-05", chave: "inter:2027-02" });
+  });
+  test("totais e saldo parcial", () => {
+    const l = [
+      lanc({ faturaId: "f1", valor: 50000, forma: "credito" }),
+      lanc({ faturaId: "f1", tipo: "ajuste", valor: -1000 }),
+      lanc({ faturaId: "f1", tipo: "transferencia", valor: 30000 }),
+      lanc({ faturaId: "f2", valor: 7000 }),
+    ];
+    const t = totaisPorFatura(l);
+    expect(t.get("f1")).toEqual({ total: 49000, pago: 30000 });
+    const fs = [
+      { id: "f1", vencimento: "2026-12-10", status: "fechada" },
+      { id: "f2", vencimento: "2026-12-10", status: "fechada" },
+      { id: "f3", vencimento: "2027-01-10", status: "fechada" },
+    ];
+    expect(saldoFaturasParciais(fs, t, indiceMes("2026-12-01"))).toBe(19000);
+    expect(saldoFaturasParciais(fs, t, indiceMes("2026-11-01"))).toBe(0);
+  });
+});

@@ -1,6 +1,6 @@
 import { dataNoMes, diasNoMes, indiceMes } from "./datas";
 import { dividirParcelas } from "./dinheiro";
-import type { DataISO } from "./tipos";
+import type { DataISO, Lancamento } from "./tipos";
 
 export type CartaoRegra = { id: string; diaFechamento: number; diaVencimento: number };
 
@@ -23,7 +23,11 @@ export function faturaDaCompra(c: CartaoRegra, dataCompra: DataISO, deslocamento
   const idx = indiceMes(dataCompra);
   const dia = Number(dataCompra.slice(8, 10));
   const fechaEsteMes = Math.min(c.diaFechamento, diasNoMes(idx));
-  const idxFechamento = idx + (dia < fechaEsteMes ? 0 : 1) + deslocamento;
+  return faturaPorFechamento(c, idx + (dia < fechaEsteMes ? 0 : 1) + deslocamento);
+}
+
+/** Fatura do cartão que fecha no mês de índice dado. */
+export function faturaPorFechamento(c: CartaoRegra, idxFechamento: number): FaturaRef {
   const anoF = Math.floor(idxFechamento / 12);
   const fechamento = dataNoMes(anoF, idxFechamento - anoF * 12, c.diaFechamento);
   const idxVenc = idxFechamento + (c.diaVencimento > c.diaFechamento ? 0 : 1);
@@ -54,4 +58,32 @@ export function gerarParcelas(args: {
     });
   }
   return out;
+}
+
+/** faturaId → total (despesas e ajustes) e pago (transferências de pagamento). */
+export function totaisPorFatura(l: Lancamento[]): Map<string, { total: number; pago: number }> {
+  const m = new Map<string, { total: number; pago: number }>();
+  for (const x of l) {
+    if (!x.faturaId) continue;
+    const t = m.get(x.faturaId) ?? { total: 0, pago: 0 };
+    if (x.tipo === "transferencia") t.pago += x.valor;
+    else if (x.tipo === "despesa" || x.tipo === "ajuste") t.total += x.valor;
+    m.set(x.faturaId, t);
+  }
+  return m;
+}
+
+/** Soma do que falta pagar nas faturas pagas em parte (seção 8.4.1) que venceram até o mês. */
+export function saldoFaturasParciais(
+  faturas: { id: string; vencimento: DataISO; status: string }[],
+  totais: Map<string, { total: number; pago: number }>,
+  mes: number,
+): number {
+  let s = 0;
+  for (const f of faturas) {
+    if (f.status === "paga" || indiceMes(f.vencimento) > mes) continue;
+    const t = totais.get(f.id);
+    if (t && t.pago > 0 && t.pago < t.total) s += t.total - t.pago;
+  }
+  return s;
 }
