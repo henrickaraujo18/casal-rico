@@ -1,7 +1,7 @@
 # Finanças do Casal — Documento de Design
 
 Data: 2026-12-09
-Status: rascunho para aprovação
+Status: aprovado (2026-12-09)
 
 ## 1. Intenção e o porquê
 
@@ -191,6 +191,19 @@ Restrições: a chave da Claude API fica só no servidor e nunca no navegador. O
 5c. **A receber (terceiros):** seção 8.8.
 6. **Planejamento:** limites por categoria, objetivos, dívidas e recorrências.
 7. **Configurações:** membros e convite, categorias, contas e cartões.
+
+### 9.1 Visual e indicadores (aprovados no protótipo)
+Referência: `prototipo/index.html` (dados falsos e sem salvar nada). O usuário pediu algo "mais elaborado, com animações, efeitos, vidro, indicadores financeiros" e aprovou o resultado.
+- **Estilo:** vidro fosco (backdrop-filter) sobre fundo com luzes coloridas em movimento lento; tema claro e escuro; fonte Plus Jakarta Sans; verde-azulado para entradas, coral para saídas, azul de apoio; verde, amarelo e vermelho só para saúde.
+- **Animações:** números que contam até o valor, anéis, barras, rosca e linhas que se desenham, painéis que entram em sequência, cartões de crédito com reflexo, status que pulsa e confirmação "✓ Salvo". Tudo desligado quando o sistema pede menos movimento (prefers-reduced-motion).
+- **Painel, além da seção 2:**
+  - anel com a taxa de poupança e a sobra em destaque;
+  - "para onde foi a renda" (fixos e parcelas, dia a dia, sobra);
+  - comparação com o mês anterior e a categoria que mais pesou;
+  - nove indicadores com a variação sobre o mês anterior e minilinha de 6 meses: taxa de poupança, gasto médio por dia, projeção do mês, renda comprometida, parte no crédito, custo fixo, reserva de emergência em meses (meta de 6), limite dos cartões em uso e patrimônio líquido (contas + objetivos − dívidas e faturas em aberto);
+  - gráfico entrou × saiu dos últimos 6 meses, rosca por categoria com setas de variação, mapa de calor dos gastos por dia, divisão por pessoa, objetivos em anéis, dívidas e parcelas a vencer, próximas faturas e saldo das contas.
+- **Faturas:** o cartão desenhado como cartão real, o limite usado e barras das próximas 4 faturas.
+- "Custo fixo" = categorias Moradia, Dívidas, Assinaturas, Educação + qualquer parcela. *(Escolha do Claude.)*
 
 ## 10. Restrições
 
