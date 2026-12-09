@@ -270,3 +270,5 @@ nav .mais-btn svg{fill:currentColor;stroke:none}
 .ring.mini b{font-size:15px}
 .row.pausada{opacity:.6}
 details.botoes summary{min-height:40px}
+.drop.on{border-style:solid;background:color-mix(in srgb,var(--tl) 12%,var(--gl2))}
+.hint .dif{color:var(--bad);font-weight:700}
