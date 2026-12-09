@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "vitest run tests/unidade",
     "test:integracao": "vitest run tests/integracao",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "publicar": "opennextjs-cloudflare build && node scripts/embutir-arquivos.mjs && wrangler deploy -c wrangler.embutido.jsonc",
+    "banco:migrar": "wrangler d1 migrations apply DB --remote"
   },
   "dependencies": {
     "next": "16.5.1",

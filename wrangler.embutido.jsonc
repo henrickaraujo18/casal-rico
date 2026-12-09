@@ -1,0 +1,12 @@
+// Igual ao wrangler.jsonc, mas com os arquivos estáticos dentro do Worker (ver scripts/embutir-arquivos.mjs).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/embutido.mjs",
+  "name": "casal-rico",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "casal-rico", "database_id": "2903c14b-1389-41d8-835e-7b49bbd38bbb", "migrations_dir": "migrations" }]
+}
