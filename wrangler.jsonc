@@ -6,5 +6,5 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "casal-rico" }],
-  "d1_databases": [{ "binding": "DB", "database_name": "casal-rico", "database_id": "local", "migrations_dir": "migrations" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "casal-rico", "database_id": "2903c14b-1389-41d8-835e-7b49bbd38bbb", "migrations_dir": "migrations" }]
 }
