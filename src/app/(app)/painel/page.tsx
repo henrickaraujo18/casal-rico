@@ -1,8 +1,12 @@
+import Link from "next/link";
+
 export default function Painel() {
   return (
-    <section className="top">
+    <div className="topo-pagina">
       <h1>Painel</h1>
-      <p>Em construção.</p>
-    </section>
+      <Link href="/configuracoes" className="btn sec">
+        Configurações
+      </Link>
+    </div>
   );
 }

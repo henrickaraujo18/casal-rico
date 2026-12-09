@@ -211,3 +211,21 @@ details summary{cursor:pointer;color:var(--tl);font-weight:700;font-size:14px;pa
 .btn[disabled]{opacity:.6}
 .linha-botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .auth-wrap{position:relative;z-index:1;padding:16px}
+.form-inline{display:grid;gap:10px;margin-top:12px}
+.form-inline .dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.copiar{display:grid;grid-template-columns:1fr auto;gap:8px}
+.secao{padding:18px;margin-bottom:16px}
+.secao h2{margin:0 0 6px;font-size:18px}
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lista li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lista li .dir{margin-left:auto;color:var(--mut);font-size:13.5px}
+.bolinha{width:12px;height:12px;border-radius:50%;flex:none}
+.paleta{display:flex;flex-wrap:wrap;gap:8px}
+.paleta label{display:block}
+.paleta input{position:absolute;opacity:0}
+.paleta span{display:block;width:34px;height:34px;border-radius:10px;border:2px solid transparent}
+.paleta input:checked+span{border-color:var(--ink)}
+.paleta input:focus-visible+span{outline:2px solid var(--bl)}
+details.editar summary{cursor:pointer;color:var(--mut);font-size:13px;min-height:44px;display:flex;align-items:center}
+.topo-pagina{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.topo-pagina h1{margin:0;font-size:24px}
