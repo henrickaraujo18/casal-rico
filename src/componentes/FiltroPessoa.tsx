@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Membro } from "@/dominio/tipos";
 
 /** Casal ou um dos membros, guardado na URL (?quem=<membroId>). */
-export function FiltroPessoa({ membros, atual }: { membros: Membro[]; atual?: string }) {
+export function FiltroPessoa({ membros, atual, euId }: { membros: Membro[]; atual?: string; euId?: string }) {
   const router = useRouter();
   const caminho = usePathname();
   const params = useSearchParams();
@@ -22,7 +22,7 @@ export function FiltroPessoa({ membros, atual }: { membros: Membro[]; atual?: st
       </button>
       {membros.map((m) => (
         <button key={m.id} type="button" className={`chip ${atual === m.id ? "on" : ""}`} aria-pressed={atual === m.id} onClick={() => escolher(m.id)}>
-          {m.nome}
+          {m.id === euId ? "Você" : m.nome}
         </button>
       ))}
     </div>

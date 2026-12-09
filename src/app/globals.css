@@ -239,3 +239,8 @@ details.editar summary{cursor:pointer;color:var(--mut);font-size:13px;min-height
 .btn.perigo{color:var(--bad)}
 .busca{display:flex}
 @media (prefers-reduced-motion:reduce){.folha{animation:none}}
+.in>.g>*:nth-child(1){animation-delay:0ms}.in>.g>*:nth-child(2){animation-delay:55ms}.in>.g>*:nth-child(3) .kpi{animation:rise .6s .1s cubic-bezier(.2,.8,.2,1) both}
+.in>.g>*:nth-child(4){animation-delay:165ms}.in>.g>*:nth-child(5){animation-delay:220ms}.in>.g>*:nth-child(6){animation-delay:275ms}
+.in>.g>*:nth-child(7){animation-delay:330ms}.in>.g>*:nth-child(8){animation-delay:385ms}.in>.g>*:nth-child(9){animation-delay:440ms}.in>.g>*:nth-child(10){animation-delay:495ms}
+@media (prefers-reduced-motion:reduce){.in>.g>*:nth-child(3) .kpi{animation:none}}
+.leg .r span{overflow-wrap:anywhere}
