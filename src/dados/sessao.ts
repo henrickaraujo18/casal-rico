@@ -1,6 +1,12 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { cache } from "react";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { todos, type Ctx } from "@/lib/db";
+import { bancoDoServidor } from "@/lib/db-servidor";
+import { casaDoUsuarioCom } from "./casa";
+import { DIAS_SESSAO, usuarioDaSessaoCom, type Usuario } from "./usuarios";
+
+export const COOKIE_SESSAO = "sessao";
 
 export type Sessao = {
   usuarioId: string;
@@ -9,25 +15,46 @@ export type Sessao = {
   membros: { id: string; nome: string }[];
 };
 
-/** Usuário logado (id) ou null. */
-export const usuarioLogado = cache(async (): Promise<string | null> => {
-  const sb = await clienteServidor();
-  const { data } = await sb.auth.getClaims();
-  return (data?.claims?.sub as string | undefined) ?? null;
+/** Usuário logado (pelo cookie de sessão) ou null. */
+export const usuarioLogado = cache(async (): Promise<Usuario | null> => {
+  const token = (await cookies()).get(COOKIE_SESSAO)?.value;
+  return usuarioDaSessaoCom(await bancoDoServidor(), token);
 });
 
 /** Sessão completa: usuário, seu membro, a casa e os membros da casa. null se não logado ou sem casa. */
 export const obterSessao = cache(async (): Promise<Sessao | null> => {
-  const usuarioId = await usuarioLogado();
-  if (!usuarioId) return null;
-  const sb = await clienteServidor();
-  const { data } = await sb.from("membros").select("id, nome, casa_id, usuario_id").order("criado_em");
-  const eu = data?.find((m) => m.usuario_id === usuarioId);
-  if (!eu) return null;
+  const u = await usuarioLogado();
+  if (!u) return null;
+  const db = await bancoDoServidor();
+  const casa = await casaDoUsuarioCom(db, u.id);
+  if (!casa) return null;
+  const membros = await todos<{ id: string; nome: string }>(db, "select id, nome from membros where casa_id = ? order by criado_em, rowid", casa.casaId);
   return {
-    usuarioId,
-    membro: { id: eu.id, nome: eu.nome },
-    casaId: eu.casa_id,
-    membros: data!.map((m) => ({ id: m.id, nome: m.nome })),
+    usuarioId: u.id,
+    membro: membros.find((m) => m.id === casa.membroId)!,
+    casaId: casa.casaId,
+    membros,
   };
 });
+
+/** Banco + casa da sessão para as funções de dados; null se não logado ou sem casa. */
+export const obterContexto = cache(async (): Promise<Ctx | null> => {
+  const s = await obterSessao();
+  return s ? { db: await bancoDoServidor(), casaId: s.casaId } : null;
+});
+
+/** Grava (ou apaga, com token null) o cookie de sessão. Só em Server Actions e Route Handlers. */
+export async function gravarCookieSessao(token: string | null): Promise<void> {
+  const jar = await cookies();
+  if (!token) {
+    jar.delete(COOKIE_SESSAO);
+    return;
+  }
+  jar.set(COOKIE_SESSAO, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: DIAS_SESSAO * 86_400,
+  });
+}

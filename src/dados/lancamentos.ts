@@ -1,6 +1,7 @@
 import "server-only";
 import { todosLancamentosCom } from "./consultas";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { todos, type Ctx } from "@/lib/db";
+import { inserirLancamentos, type ItemLancamento } from "./gravar";
 import { diaMesCurto, hojeSP, indiceMes } from "@/dominio/datas";
 import { parseValor } from "@/dominio/dinheiro";
 import { gerarParcelas } from "@/dominio/fatura";
@@ -30,8 +31,8 @@ const erro = (e: string): ResultadoLancamento => ({ ok: false, erro: e });
 
 /** Valida e grava um lançamento (todas as parcelas numa transação). */
 export async function criarLancamentoCom(
-  sb: SupabaseClient,
-  sessao: { casaId: string; membroId: string },
+  c: Ctx,
+  sessao: { membroId: string },
   e: EntradaLancamento,
   cad: Cadastros,
   hoje: DataISO = hojeSP(),
@@ -59,7 +60,7 @@ export async function criarLancamentoCom(
   };
   const sufixoTerceiro = terceiro ? ` Fica em "A receber" de ${terceiro.nome}.` : "";
 
-  let itens: Record<string, unknown>[];
+  let itens: ItemLancamento[];
   let mensagem: string;
   if (e.forma === "credito") {
     if (tipo === "receita") return erro("Receita não pode ser no crédito.");
@@ -102,29 +103,28 @@ export async function criarLancamentoCom(
     mensagem = tipo === "receita" ? `Salvo. Entrou em ${conta.nome}.` : `Salvo. Saiu de ${conta.nome}.`;
   }
 
-  const { error } = await sb.rpc("inserir_lancamentos", { itens });
-  if (error) return erro("Não foi possível salvar. Tente de novo.");
+  try {
+    await inserirLancamentos(c, itens);
+  } catch {
+    return erro("Não foi possível salvar. Tente de novo.");
+  }
   return { ok: true, mensagem: mensagem + sufixoTerceiro };
 }
 
 /** Ids das categorias de despesa que o membro mais usa (as mais recentes pesam). */
-export async function categoriasMaisUsadasCom(sb: SupabaseClient, membroId: string, n = 8): Promise<string[]> {
-  const { data } = await sb
-    .from("lancamentos")
-    .select("categoria_id")
-    .eq("membro_id", membroId)
-    .eq("tipo", "despesa")
-    .not("categoria_id", "is", null)
-    .order("criado_em", { ascending: false })
-    .limit(500);
+export async function categoriasMaisUsadasCom(c: Ctx, membroId: string, n = 8): Promise<string[]> {
+  const data = await todos<{ categoria_id: string }>(
+    c.db,
+    "select categoria_id from lancamentos where casa_id = ? and membro_id = ? and tipo = 'despesa' and categoria_id is not null order by criado_em desc, rowid desc limit 500",
+    c.casaId, membroId);
   const cont = new Map<string, number>();
-  for (const r of data ?? []) cont.set(r.categoria_id, (cont.get(r.categoria_id) ?? 0) + 1);
+  for (const r of data) cont.set(r.categoria_id, (cont.get(r.categoria_id) ?? 0) + 1);
   return [...cont].sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id);
 }
 
 /** Saldo atual de cada conta (id → centavos) até hoje. */
 /** Saldo de cada conta (id → centavos). Usa a leitura paginada: o PostgREST corta em 1000 linhas. */
-export async function saldosDasContasCom(sb: SupabaseClient, contas: Conta[], hoje: DataISO = hojeSP()) {
-  const l = await todosLancamentosCom(sb);
+export async function saldosDasContasCom(c: Ctx, contas: Conta[], hoje: DataISO = hojeSP()) {
+  const l = await todosLancamentosCom(c);
   return Object.fromEntries(contas.map((c) => [c.id, saldoConta(c.id, c.saldoInicial, l, hoje)]));
 }

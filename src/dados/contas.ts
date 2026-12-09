@@ -1,5 +1,6 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Ctx } from "@/lib/db";
+import { inserirLancamentos, type ItemLancamento } from "./gravar";
 import { listarCadastrosCom } from "./cadastros";
 import { todosLancamentosCom } from "./consultas";
 import { ajusteParaConferir, saldoConta } from "@/dominio/contas";
@@ -7,30 +8,33 @@ import { hojeSP, indiceMes } from "@/dominio/datas";
 import { parseValor } from "@/dominio/dinheiro";
 import type { Conta, DataISO } from "@/dominio/tipos";
 
-export async function saldosDasContasCom(sb: SupabaseClient, hoje: DataISO = hojeSP()): Promise<{ conta: Conta; saldo: number }[]> {
-  const [cad, l] = await Promise.all([listarCadastrosCom(sb), todosLancamentosCom(sb)]);
+export async function saldosDasContasCom(c: Ctx, hoje: DataISO = hojeSP()): Promise<{ conta: Conta; saldo: number }[]> {
+  const [cad, l] = await Promise.all([listarCadastrosCom(c), todosLancamentosCom(c)]);
   return cad.contas.map((conta) => ({ conta, saldo: saldoConta(conta.id, conta.saldoInicial, l, hoje) }));
 }
 
-async function inserir(sb: SupabaseClient, item: Record<string, unknown>) {
-  const { error } = await sb.rpc("inserir_lancamentos", { itens: [item] });
-  if (error) throw new Error("Não foi possível salvar");
+async function inserir(c: Ctx, item: ItemLancamento) {
+  try {
+    await inserirLancamentos(c, [item]);
+  } catch {
+    throw new Error("Não foi possível salvar");
+  }
 }
 
 /** Cria um ajuste que leva o saldo calculado ao saldo real informado; nada se já batem. */
 export async function conferirSaldoCom(
-  sb: SupabaseClient,
+  c: Ctx,
   p: { contaId: string; saldoRealTexto: string; membroId: string },
   hoje: DataISO = hojeSP(),
 ): Promise<{ ajuste: number | null }> {
   const real = parseValor(p.saldoRealTexto.trim().replace(/^-/, ""));
   if (real === null) throw new Error("Valor inválido");
   const saldoReal = p.saldoRealTexto.trim().startsWith("-") ? -real : real;
-  const atual = (await saldosDasContasCom(sb, hoje)).find((s) => s.conta.id === p.contaId);
+  const atual = (await saldosDasContasCom(c, hoje)).find((s) => s.conta.id === p.contaId);
   if (!atual) throw new Error("Conta não encontrada");
   const ajuste = ajusteParaConferir(atual.saldo, saldoReal);
   if (ajuste === null) return { ajuste: null };
-  await inserir(sb, {
+  await inserir(c, {
     tipo: "ajuste",
     valor: ajuste,
     data: hoje,
@@ -44,14 +48,14 @@ export async function conferirSaldoCom(
 }
 
 export async function transferirCom(
-  sb: SupabaseClient,
+  c: Ctx,
   p: { origemId: string; destinoId: string; valorTexto: string; membroId: string },
   hoje: DataISO = hojeSP(),
 ): Promise<void> {
   if (!p.origemId || !p.destinoId || p.origemId === p.destinoId) throw new Error("Escolha contas diferentes");
   const valor = parseValor(p.valorTexto);
   if (valor === null || valor <= 0) throw new Error("Valor inválido");
-  await inserir(sb, {
+  await inserir(c, {
     tipo: "transferencia",
     valor,
     data: hoje,

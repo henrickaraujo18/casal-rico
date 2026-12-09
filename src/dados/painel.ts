@@ -1,10 +1,10 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { todos, type Ctx } from "@/lib/db";
 import { listarCadastrosCom } from "./cadastros";
 import { todosLancamentosCom } from "./consultas";
 import { saldoConta } from "@/dominio/contas";
 import { diferencaDias, hojeSP, indiceMes, rotuloMes } from "@/dominio/datas";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { obterContexto } from "./sessao";
 import { faturaDaCompra, saldoFaturasParciais as saldoFaturasParciaisDominio, totaisPorFatura } from "@/dominio/fatura";
 import {
   comprometimento,
@@ -75,32 +75,32 @@ const variacao = (atual: number, anterior: number) => (anterior ? (atual - anter
 const NOMES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export async function dadosDoPainelCom(
-  sb: SupabaseClient,
+  c: Ctx,
   mes: number,
   membroId?: string,
   hoje: DataISO = hojeSP(),
 ): Promise<DadosPainel> {
   const [cad, l, lim, obj, div, rec, fat] = await Promise.all([
-    listarCadastrosCom(sb),
-    todosLancamentosCom(sb),
-    sb.from("limites").select("valor, categoria:categorias(nome)"),
-    sb.from("objetivos").select("nome, valor_alvo, prazo, aportes").order("criado_em"),
-    sb.from("dividas").select("nome, saldo_devedor, parcela, data_final").order("criado_em"),
-    sb.from("recorrencias").select("modelo").eq("ativa", true),
-    sb.from("faturas").select("id, cartao_id, fechamento, vencimento, status"),
+    listarCadastrosCom(c),
+    todosLancamentosCom(c),
+    todos<{ valor: number; categoria_nome: string | null }>(c.db, "select li.valor, cat.nome as categoria_nome from limites li join categorias cat on cat.id = li.categoria_id where li.casa_id = ?", c.casaId),
+    todos(c.db, "select nome, valor_alvo, prazo, aportes from objetivos where casa_id = ? order by criado_em, rowid", c.casaId),
+    todos(c.db, "select nome, saldo_devedor, parcela, data_final from dividas where casa_id = ? order by criado_em, rowid", c.casaId),
+    todos<{ modelo: string }>(c.db, "select modelo from recorrencias where casa_id = ? and ativa = 1", c.casaId),
+    todos(c.db, "select id, cartao_id, fechamento, vencimento, status from faturas where casa_id = ?", c.casaId),
   ]);
   const f: Filtro = membroId ? { membroId } : {};
 
   const limites: Record<string, number> = {};
-  for (const r of (lim.data ?? []) as unknown as { valor: number; categoria: { nome: string } | null }[])
-    if (r.categoria) limites[r.categoria.nome] = Number(r.valor);
+  for (const r of lim) if (r.categoria_nome) limites[r.categoria_nome] = Number(r.valor);
 
-  const receitasRecorrentes = ((rec.data ?? []) as { modelo: Record<string, unknown> }[])
+  const receitasRecorrentes = rec
+    .map((r) => ({ modelo: JSON.parse(r.modelo) as Record<string, unknown> }))
     .filter((r) => r.modelo?.tipo === "receita" && (!membroId || r.modelo?.membroId === membroId))
     .reduce((s, r) => s + Number(r.modelo.valor ?? 0), 0);
 
   // uso do limite (total − pago, pelos totais e não pelo status gravado) e saldo de faturas pagas em parte
-  const faturasAbertas = (fat.data ?? []) as { id: string; cartao_id: string; fechamento: string; vencimento: string; status: string }[];
+  const faturasAbertas = fat as { id: string; cartao_id: string; fechamento: string; vencimento: string; status: string }[];
   const totais = totaisPorFatura(l);
   const totalFatura = new Map<string, number>();
   for (const x of faturasAbertas) {
@@ -147,12 +147,12 @@ export async function dadosDoPainelCom(
 
   const saldos = cad.contas.map((c) => ({ nome: c.nome, tipo: c.tipo, saldo: saldoConta(c.id, c.saldoInicial, l, hoje) }));
   const totalContas = saldos.reduce((a, c) => a + c.saldo, 0);
-  const objetivos = ((obj.data ?? []) as { nome: string; valor_alvo: number; prazo: string | null; aportes: number }[]).map((o) => {
+  const objetivos = (obj as { nome: string; valor_alvo: number; prazo: string | null; aportes: number }[]).map((o) => {
     const faltam = Math.max(0, Number(o.valor_alvo) - Number(o.aportes));
     const meses = o.prazo ? Math.max(1, Math.ceil(diferencaDias(hoje, o.prazo) / 30.44)) : null;
     return { nome: o.nome, aportes: Number(o.aportes), alvo: Number(o.valor_alvo), prazo: o.prazo, porMes: meses ? Math.ceil(faltam / meses) : null };
   });
-  const dividas = ((div.data ?? []) as { nome: string; saldo_devedor: number; parcela: number; data_final: string | null }[]).map((d) => ({
+  const dividas = (div as { nome: string; saldo_devedor: number; parcela: number; data_final: string | null }[]).map((d) => ({
     nome: d.nome, saldo: Number(d.saldo_devedor), parcela: Number(d.parcela), dataFinal: d.data_final,
   }));
 
@@ -257,5 +257,7 @@ export async function dadosDoPainelCom(
 }
 
 export async function dadosDoPainel(mes: number, membroId?: string): Promise<DadosPainel> {
-  return dadosDoPainelCom(await clienteServidor(), mes, membroId);
+  const c = await obterContexto();
+  if (!c) throw new Error("Sessão expirada");
+  return dadosDoPainelCom(c, mes, membroId);
 }

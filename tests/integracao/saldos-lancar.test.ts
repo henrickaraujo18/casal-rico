@@ -1,26 +1,21 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { admin, usuarioDeTeste } from "./ajuda";
+import { beforeAll, expect, test } from "vitest";
+import { casaDeTeste } from "./ajuda";
 import { listarCadastrosCom, salvarContaCom } from "@/dados/cadastros";
 import { saldosDasContasCom } from "@/dados/lancamentos";
 
-let u: { id: string; cliente: SupabaseClient };
+let u: Awaited<ReturnType<typeof casaDeTeste>>;
 let casa: string;
 let conta: string;
 beforeAll(async () => {
-  u = await usuarioDeTeste("saldos");
-  casa = (await u.cliente.rpc("criar_casa", { nome_casa: "Casa S", nome_membro: "Ana" })).data;
-  const membro = (await u.cliente.from("membros").select("id").single()).data!.id;
-  conta = (await salvarContaCom(u.cliente, casa, { nome: "Inter", tipo: "corrente", saldoInicial: 0, donoMembroId: membro, principal: true })).id;
-  const linhas = Array.from({ length: 1200 }, () => ({ casa_id: casa, tipo: "despesa", valor: 100, data: "2026-11-10", mes_competencia: 2026 * 12 + 10, forma: "pix", membro_id: membro, conta_id: conta }));
-  await admin.from("lancamentos").insert(linhas);
-});
-afterAll(async () => {
-  if (casa) await admin.from("casas").delete().eq("id", casa);
-  if (u) await admin.auth.admin.deleteUser(u.id);
+  u = await casaDeTeste("saldos");
+  casa = u.casaId;
+  const membro = u.membroId;
+  conta = (await salvarContaCom(u.ctx, { nome: "Inter", tipo: "corrente", saldoInicial: 0, donoMembroId: membro, principal: true })).id;
+  const st = u.db.prepare("insert into lancamentos (id, casa_id, tipo, valor, data, mes_competencia, forma, membro_id, conta_id) values (?, ?, 'despesa', 100, '2026-11-10', ?, 'pix', ?, ?)");
+  await u.db.batch(Array.from({ length: 1200 }, () => st.bind(crypto.randomUUID(), casa, 2026 * 12 + 10, membro, conta)));
 });
 
 test("saldo do Lançar conta todos os lançamentos, mesmo acima de 1000", async () => {
-  const cad = await listarCadastrosCom(u.cliente);
-  expect((await saldosDasContasCom(u.cliente, cad.contas, "2026-12-09"))[conta]).toBe(-120000);
+  const cad = await listarCadastrosCom(u.ctx);
+  expect((await saldosDasContasCom(u.ctx, cad.contas, "2026-12-09"))[conta]).toBe(-120000);
 });

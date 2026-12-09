@@ -1,22 +1,23 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { indiceMes } from "@/dominio/datas";
 import { parseValor } from "@/dominio/dinheiro";
 import type { DataISO, Lancamento } from "@/dominio/tipos";
 import { SELECT_LANCAMENTO, linhaParaLancamento, type LinhaLancamento } from "./mapear";
+import { executar, todos, um, type Ctx } from "@/lib/db";
 
 export type FiltroExtrato = { mes: number; membroId?: string; forma?: string; busca?: string };
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Lançamentos do mês de competência, do mais recente para o mais antigo. */
-export async function listarLancamentosCom(sb: SupabaseClient, f: FiltroExtrato): Promise<Lancamento[]> {
-  let q = sb.from("lancamentos").select(SELECT_LANCAMENTO).eq("mes_competencia", f.mes);
-  if (f.membroId) q = q.eq("membro_id", f.membroId);
-  if (f.forma) q = q.eq("forma", f.forma);
-  const { data, error } = await q.order("data", { ascending: false }).order("criado_em", { ascending: false });
-  if (error) throw new Error("Não foi possível carregar o extrato");
-  let l = (data ?? []).map((r) => linhaParaLancamento(r as LinhaLancamento));
+export async function listarLancamentosCom(c: Ctx, f: FiltroExtrato): Promise<Lancamento[]> {
+  const linhas = await todos<LinhaLancamento>(
+    c.db,
+    `${SELECT_LANCAMENTO} where l.casa_id = ? and l.mes_competencia = ? and (? is null or l.membro_id = ?) and (? is null or l.forma = ?)
+     order by l.data desc, l.criado_em desc, l.rowid desc`,
+    c.casaId, f.mes, f.membroId ?? null, f.membroId ?? null, f.forma ?? null, f.forma ?? null,
+  );
+  let l = linhas.map(linhaParaLancamento);
   const busca = semAcento(f.busca?.trim() ?? "");
   if (busca) l = l.filter((x) => semAcento(`${x.descricao} ${x.categoria ?? ""}`).includes(busca));
   return l;
@@ -31,20 +32,33 @@ export type MudancasLancamento = {
   data?: DataISO;
 };
 
-async function alvo(sb: SupabaseClient, id: string) {
-  const { data, error } = await sb.from("lancamentos").select("id, grupo_parcelas_id, forma").eq("id", id).single();
-  if (error || !data) throw new Error("Lançamento não encontrado");
-  return data as { id: string; grupo_parcelas_id: string | null; forma: string | null };
+async function alvo(c: Ctx, id: string) {
+  const l = await um<{ id: string; grupo_parcelas_id: string | null; forma: string | null }>(
+    c.db, "select id, grupo_parcelas_id, forma from lancamentos where id = ? and casa_id = ?", id, c.casaId);
+  if (!l) throw new Error("Lançamento não encontrado");
+  return l;
+}
+
+/** UPDATE lancamentos SET … WHERE <onde> AND casa_id = ? (colunas vêm de listas fixas, nunca do usuário). */
+async function atualizar(c: Ctx, campos: Record<string, unknown>, onde: string, valor: string) {
+  const ks = Object.keys(campos);
+  if (!ks.length) return;
+  try {
+    await executar(c.db, `update lancamentos set ${ks.map((k) => `${k} = ?`).join(", ")} where ${onde} = ? and casa_id = ?`,
+      ...(ks.map((k) => campos[k]) as (string | number | null)[]), valor, c.casaId);
+  } catch {
+    throw new Error("Não foi possível salvar");
+  }
 }
 
 /** Edita um lançamento; com escopo 'todas', aplica categoria/descrição/pessoa a todas as parcelas do grupo. */
 export async function editarLancamentoCom(
-  sb: SupabaseClient,
+  c: Ctx,
   id: string,
   m: MudancasLancamento,
   escopo: "esta" | "todas",
 ): Promise<void> {
-  const l = await alvo(sb, id);
+  const l = await alvo(c, id);
   const comum: Record<string, unknown> = {};
   if (m.categoriaId !== undefined) comum.categoria_id = m.categoriaId;
   if (m.descricao !== undefined) comum.descricao = m.descricao.trim().slice(0, 200);
@@ -64,29 +78,20 @@ export async function editarLancamentoCom(
   }
 
   if (escopo === "todas" && l.grupo_parcelas_id) {
-    if (Object.keys(comum).length) {
-      const { error } = await sb.from("lancamentos").update(comum).eq("grupo_parcelas_id", l.grupo_parcelas_id);
-      if (error) throw new Error("Não foi possível salvar");
-    }
-    if (Object.keys(soEsta).length) {
-      const { error } = await sb.from("lancamentos").update(soEsta).eq("id", id);
-      if (error) throw new Error("Não foi possível salvar");
-    }
+    await atualizar(c, comum, "grupo_parcelas_id", l.grupo_parcelas_id);
+    await atualizar(c, soEsta, "id", id);
     return;
   }
-  const tudo = { ...comum, ...soEsta };
-  if (!Object.keys(tudo).length) return;
-  const { error } = await sb.from("lancamentos").update(tudo).eq("id", id);
-  if (error) throw new Error("Não foi possível salvar");
+  await atualizar(c, { ...comum, ...soEsta }, "id", id);
 }
 
 /** Exclui o lançamento; com escopo 'todas', exclui todas as parcelas do grupo. */
-export async function excluirLancamentoCom(sb: SupabaseClient, id: string, escopo: "esta" | "todas"): Promise<void> {
-  const l = await alvo(sb, id);
-  const q =
-    escopo === "todas" && l.grupo_parcelas_id
-      ? sb.from("lancamentos").delete().eq("grupo_parcelas_id", l.grupo_parcelas_id)
-      : sb.from("lancamentos").delete().eq("id", id);
-  const { error } = await q;
-  if (error) throw new Error("Não foi possível excluir");
+export async function excluirLancamentoCom(c: Ctx, id: string, escopo: "esta" | "todas"): Promise<void> {
+  const l = await alvo(c, id);
+  const [col, valor] = escopo === "todas" && l.grupo_parcelas_id ? ["grupo_parcelas_id", l.grupo_parcelas_id] : ["id", id];
+  try {
+    await executar(c.db, `delete from lancamentos where ${col} = ? and casa_id = ?`, valor, c.casaId);
+  } catch {
+    throw new Error("Não foi possível excluir");
+  }
 }

@@ -1,7 +1,8 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { clienteServidor } from "@/lib/supabase/servidor";
+import { executar, novoId, todos, um, type Ctx } from "@/lib/db";
+import { inserirLancamentos, type ItemLancamento } from "./gravar";
+import { obterContexto } from "./sessao";
 import { listarCadastrosCom } from "./cadastros";
 import { hojeSP, indiceMes } from "@/dominio/datas";
 import { parseValor } from "@/dominio/dinheiro";
@@ -35,22 +36,22 @@ export type EntradaRecorrencia = {
   dia: number;
 };
 
-type Linha = { id: string; modelo: ModeloRecorrencia; dia: number; ativa: boolean; ultimo_mes_gerado: number | null; criado_em: string };
+type Linha = { id: string; modelo: string; dia: number; ativa: number; ultimo_mes_gerado: number | null; criado_em: string };
 const paraRecorrencia = (r: Linha): Recorrencia => ({
   id: r.id,
-  modelo: r.modelo,
+  modelo: JSON.parse(r.modelo) as ModeloRecorrencia,
   dia: r.dia,
-  ativa: r.ativa,
+  ativa: Boolean(r.ativa),
   ultimoMesGerado: r.ultimo_mes_gerado,
   criadaEm: hojeSP(new Date(r.criado_em)),
 });
 
-export async function listarRecorrenciasCom(sb: SupabaseClient): Promise<Recorrencia[]> {
-  const { data } = await sb.from("recorrencias").select("id, modelo, dia, ativa, ultimo_mes_gerado, criado_em").order("criado_em");
-  return ((data ?? []) as Linha[]).map(paraRecorrencia);
+export async function listarRecorrenciasCom(c: Ctx): Promise<Recorrencia[]> {
+  const linhas = await todos<Linha>(c.db, "select id, modelo, dia, ativa, ultimo_mes_gerado, criado_em from recorrencias where casa_id = ? order by criado_em, rowid", c.casaId);
+  return linhas.map(paraRecorrencia);
 }
 
-export async function salvarRecorrenciaCom(sb: SupabaseClient, casaId: string, e: EntradaRecorrencia, hoje: DataISO = hojeSP()) {
+export async function salvarRecorrenciaCom(c: Ctx, e: EntradaRecorrencia, hoje: DataISO = hojeSP()) {
   const valor = parseValor(e.valorTexto);
   if (valor === null || valor <= 0) throw new Error("Valor inválido");
   if (!e.descricao.trim()) throw new Error("Dê um nome, ex.: Salário");
@@ -67,36 +68,40 @@ export async function salvarRecorrenciaCom(sb: SupabaseClient, casaId: string, e
     cartaoId: credito ? (e.cartaoId ?? null) : null,
     forma: e.forma ?? "pix",
   };
-  const { data, error } = await sb
-    .from("recorrencias")
-    .insert({ casa_id: casaId, modelo, dia: e.dia, criado_em: `${hoje}T12:00:00-03:00` })
-    .select("id")
-    .single();
-  if (error) throw new Error("Não foi possível salvar a recorrência");
-  return { id: data.id as string };
+  const id = novoId();
+  try {
+    await executar(c.db, "insert into recorrencias (id, casa_id, modelo, dia, criado_em) values (?, ?, ?, ?, ?)",
+      id, c.casaId, JSON.stringify(modelo), e.dia, new Date(`${hoje}T12:00:00-03:00`).toISOString());
+  } catch {
+    throw new Error("Não foi possível salvar a recorrência");
+  }
+  return { id };
 }
 
-export async function alternarRecorrenciaCom(sb: SupabaseClient, id: string, ativa: boolean) {
-  const { error } = await sb.from("recorrencias").update({ ativa }).eq("id", id);
-  if (error) throw new Error("Não foi possível mudar a recorrência");
+export async function alternarRecorrenciaCom(c: Ctx, id: string, ativa: boolean) {
+  if (!(await executar(c.db, "update recorrencias set ativa = ? where id = ? and casa_id = ?", ativa, id, c.casaId)))
+    throw new Error("Não foi possível mudar a recorrência");
 }
 
-export async function excluirRecorrenciaCom(sb: SupabaseClient, id: string) {
-  const { error } = await sb.from("recorrencias").delete().eq("id", id);
-  if (error) throw new Error("Não foi possível excluir");
+export async function excluirRecorrenciaCom(c: Ctx, id: string) {
+  if (!(await executar(c.db, "delete from recorrencias where id = ? and casa_id = ?", id, c.casaId)))
+    throw new Error("Não foi possível excluir");
 }
 
-/** Gera o que está pendente até hoje em cada recorrência ativa. Idempotente. Devolve quantos lançamentos criou. */
-export async function gerarRecorrenciasPendentesCom(sb: SupabaseClient, hoje: DataISO = hojeSP()): Promise<number> {
-  const recs = (await listarRecorrenciasCom(sb)).filter((r) => r.ativa);
+/**
+ * Gera o que está pendente até hoje em cada recorrência ativa. Idempotente: o índice único
+ * (recorrencia_id, data) ignora o que outra aba já gerou. Devolve quantos lançamentos criou.
+ */
+export async function gerarRecorrenciasPendentesCom(c: Ctx, hoje: DataISO = hojeSP()): Promise<number> {
+  const recs = (await listarRecorrenciasCom(c)).filter((r) => r.ativa);
   const pendentes = recs.map((r) => ({ r, datas: lancamentosDevidos(r, hoje) })).filter((x) => x.datas.length);
   if (!pendentes.length) return 0;
-  const cad = await listarCadastrosCom(sb);
+  const cad = await listarCadastrosCom(c);
   let n = 0;
   for (const { r, datas } of pendentes) {
     const m = r.modelo;
-    const cartao = m.cartaoId ? cad.cartoes.find((c) => c.id === m.cartaoId) : undefined;
-    const itens = datas.map((data) => {
+    const cartao = m.cartaoId ? cad.cartoes.find((k) => k.id === m.cartaoId) : undefined;
+    const itens = datas.map((data): ItemLancamento => {
       const fatura = cartao ? faturaDaCompra(cartao, data) : null;
       return {
         tipo: m.tipo,
@@ -114,28 +119,21 @@ export async function gerarRecorrenciasPendentesCom(sb: SupabaseClient, hoje: Da
         origem: "recorrencia",
       };
     });
-    const { data, error } = await sb.rpc("gerar_recorrencia", {
-      rec: r.id,
-      esperado: r.ultimoMesGerado,
-      novo: indiceMes(datas[datas.length - 1]),
-      itens,
-    });
-    if (error) throw new Error("Não foi possível gerar as recorrências");
-    n += Number(data ?? 0);
+    n += await inserirLancamentos(c, itens, true);
+    await executar(c.db, "update recorrencias set ultimo_mes_gerado = max(coalesce(ultimo_mes_gerado, 0), ?) where id = ? and casa_id = ?",
+      indiceMes(datas[datas.length - 1]), r.id, c.casaId);
   }
   return n;
 }
 
 export type PendenteConfirmacao = { id: string; descricao: string; valor: number; data: DataISO };
 
-export async function pendentesConfirmacaoCom(sb: SupabaseClient): Promise<PendenteConfirmacao[]> {
-  const { data } = await sb
-    .from("lancamentos")
-    .select("id, descricao, valor, data")
-    .not("recorrencia_id", "is", null)
-    .like("descricao", `%${SUFIXO_CONFIRMAR}`)
-    .order("data");
-  return ((data ?? []) as { id: string; descricao: string; valor: number; data: string }[]).map((x) => ({
+export async function pendentesConfirmacaoCom(c: Ctx): Promise<PendenteConfirmacao[]> {
+  const data = await todos<{ id: string; descricao: string; valor: number; data: string }>(
+    c.db,
+    "select id, descricao, valor, data from lancamentos where casa_id = ? and recorrencia_id is not null and substr(descricao, -length(?)) = ? order by data",
+    c.casaId, SUFIXO_CONFIRMAR, SUFIXO_CONFIRMAR);
+  return data.map((x) => ({
     id: x.id,
     descricao: x.descricao.slice(0, -SUFIXO_CONFIRMAR.length),
     valor: Number(x.valor),
@@ -144,14 +142,13 @@ export async function pendentesConfirmacaoCom(sb: SupabaseClient): Promise<Pende
 }
 
 /** Confirma o valor de uma receita recorrente (pode corrigir o valor) e tira o "(confirmar valor)". */
-export async function confirmarValorCom(sb: SupabaseClient, id: string, valorTexto: string) {
+export async function confirmarValorCom(c: Ctx, id: string, valorTexto: string) {
   const valor = parseValor(valorTexto);
   if (valor === null || valor <= 0) throw new Error("Valor inválido");
-  const { data: x } = await sb.from("lancamentos").select("descricao").eq("id", id).single();
+  const x = await um<{ descricao: string }>(c.db, "select descricao from lancamentos where id = ? and casa_id = ?", id, c.casaId);
   if (!x) throw new Error("Lançamento não encontrado");
   const descricao = x.descricao.endsWith(SUFIXO_CONFIRMAR) ? x.descricao.slice(0, -SUFIXO_CONFIRMAR.length) : x.descricao;
-  const { error } = await sb.from("lancamentos").update({ valor, descricao }).eq("id", id);
-  if (error) throw new Error("Não foi possível confirmar");
+  await executar(c.db, "update lancamentos set valor = ?, descricao = ? where id = ? and casa_id = ?", valor, descricao, id, c.casaId);
 }
 
 /**
@@ -160,7 +157,8 @@ export async function confirmarValorCom(sb: SupabaseClient, id: string, valorTex
  */
 export const gerarRecorrenciasPendentes = cache(async (): Promise<number> => {
   try {
-    return await gerarRecorrenciasPendentesCom(await clienteServidor());
+    const c = await obterContexto();
+    return c ? await gerarRecorrenciasPendentesCom(c) : 0;
   } catch {
     return 0;
   }

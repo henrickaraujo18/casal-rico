@@ -1,5 +1,6 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { novoId, sql, todos, type Ctx } from "@/lib/db";
+import { statementsDoLancamento, type ItemLancamento } from "./gravar";
 import { listarCadastrosCom } from "./cadastros";
 import { todosLancamentosCom } from "./consultas";
 import { indiceMes } from "@/dominio/datas";
@@ -24,7 +25,7 @@ const BLOQUEADAS: StatusLinha[] = ["ja_lancada", "parcela_existente"];
 const ehPagamentoDeFatura = (l: LinhaFatura) => l.valor < 0 && /pagamento|pgto/i.test(l.descricao);
 
 /** Lê o arquivo pela extensão e classifica cada linha contra o que já existe no cartão. Não grava nada. */
-export async function analisarFaturaCom(sb: SupabaseClient, p: { cartaoId: string; nomeArquivo: string; conteudo: string }): Promise<Analise> {
+export async function analisarFaturaCom(c: Ctx, p: { cartaoId: string; nomeArquivo: string; conteudo: string }): Promise<Analise> {
   const ext = p.nomeArquivo.toLowerCase().split(".").pop();
   let fatura: FaturaLida;
   if (ext === "pdf") throw new Error(PDF_DESATIVADO);
@@ -34,14 +35,14 @@ export async function analisarFaturaCom(sb: SupabaseClient, p: { cartaoId: strin
   if (!fatura.linhas.length) throw new Error("Nenhuma compra encontrada no arquivo.");
 
   const [cad, l, apr] = await Promise.all([
-    listarCadastrosCom(sb),
-    todosLancamentosCom(sb),
-    sb.from("aprendizado_categoria").select("descricao_normalizada, categoria_id"),
+    listarCadastrosCom(c),
+    todosLancamentosCom(c),
+    todos<{ descricao_normalizada: string; categoria_id: string }>(c.db, "select descricao_normalizada, categoria_id from aprendizado_categoria where casa_id = ?", c.casaId),
   ]);
-  const cartao = cad.cartoes.find((c) => c.id === p.cartaoId);
+  const cartao = cad.cartoes.find((k) => k.id === p.cartaoId);
   if (!cartao) throw new Error("Cartão não encontrado");
   const aprendizado = Object.fromEntries(
-    ((apr.data ?? []) as { descricao_normalizada: string; categoria_id: string }[]).map((a) => [a.descricao_normalizada, a.categoria_id]),
+    apr.map((a) => [a.descricao_normalizada, a.categoria_id]),
   );
   const existentes = l.filter((x) => x.cartaoId === cartao.id && (x.tipo === "despesa" || x.tipo === "ajuste"));
   const linhas = classificarLinhas(fatura.linhas, existentes).map((c) => ({
@@ -68,18 +69,18 @@ export type LinhaConfirmada = {
  * Valor negativo (estorno) → ajuste negativo na fatura. Aprende a categoria escolhida.
  */
 export async function confirmarImportacaoCom(
-  sb: SupabaseClient,
+  c: Ctx,
   p: { cartaoId: string; fatura: Pick<FaturaLida, "fechamento" | "vencimento"> & Partial<FaturaLida>; linhas: LinhaConfirmada[] },
 ): Promise<number> {
   const marcadas = p.linhas.filter((x) => x.incluir && !BLOQUEADAS.includes(x.status));
   if (!marcadas.length) throw new Error("Nada para salvar");
-  const cad = await listarCadastrosCom(sb);
-  const cartao = cad.cartoes.find((c) => c.id === p.cartaoId);
+  const cad = await listarCadastrosCom(c);
+  const cartao = cad.cartoes.find((k) => k.id === p.cartaoId);
   if (!cartao) throw new Error("Cartão não encontrado");
   const lote = crypto.randomUUID();
   const doArquivo = p.fatura.fechamento && p.fatura.vencimento ? { fechamento: p.fatura.fechamento, vencimento: p.fatura.vencimento } : null;
 
-  const itens: Record<string, unknown>[] = [];
+  const itens: ItemLancamento[] = [];
   for (const x of marcadas) {
     const base = {
       data: x.linha.data,
@@ -127,19 +128,17 @@ export async function confirmarImportacaoCom(
     });
   }
 
-  const { data, error } = await sb.rpc("inserir_lancamentos", { itens });
-  if (error) throw new Error("Não foi possível salvar a importação");
-
   const aprender = new Map<string, string>();
   for (const x of marcadas) if (x.categoriaId && x.linha.valor > 0) aprender.set(normalizarDescricao(x.linha.descricao), x.categoriaId);
-  if (aprender.size) {
-    const { data: casaId } = await sb.rpc("minha_casa");
-    if (casaId) {
-      await sb.from("aprendizado_categoria").upsert(
-        [...aprender].map(([descricao_normalizada, categoria_id]) => ({ casa_id: casaId, descricao_normalizada, categoria_id })),
-        { onConflict: "casa_id,descricao_normalizada" },
-      );
-    }
+  // lançamentos e aprendizado numa transação só
+  const sts = itens.flatMap((it) => statementsDoLancamento(c, it));
+  for (const [desc, cat] of aprender)
+    sts.push(sql(c.db, "insert into aprendizado_categoria (id, casa_id, descricao_normalizada, categoria_id) values (?, ?, ?, ?) on conflict (casa_id, descricao_normalizada) do update set categoria_id = excluded.categoria_id",
+      novoId(), c.casaId, desc, cat));
+  try {
+    await c.db.batch(sts);
+  } catch {
+    throw new Error("Não foi possível salvar a importação");
   }
-  return Number(data);
+  return itens.length;
 }

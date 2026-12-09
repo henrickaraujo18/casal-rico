@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { executar, novoId, sql, todos, type Ctx } from "@/lib/db";
 import { listarCadastrosCom } from "./cadastros";
 import { todosLancamentosCom } from "./consultas";
 import { listarRecorrenciasCom, type Recorrencia } from "./recorrencias";
@@ -16,53 +16,78 @@ const valorOuErro = (t: string, msg = "Valor inválido") => {
 };
 
 /** Valor vazio ou zero remove o limite. */
-export async function salvarLimiteCom(sb: SupabaseClient, casaId: string, categoriaId: string, valorTexto: string) {
+export async function salvarLimiteCom(c: Ctx, categoriaId: string, valorTexto: string) {
   const t = valorTexto.trim();
   if (!t || parseValor(t) === 0) {
-    const { error } = await sb.from("limites").delete().eq("categoria_id", categoriaId);
-    if (error) throw new Error("Não foi possível remover o limite");
+    await executar(c.db, "delete from limites where categoria_id = ? and casa_id = ?", categoriaId, c.casaId);
     return;
   }
   const valor = valorOuErro(t);
-  const { error } = await sb.from("limites").upsert({ casa_id: casaId, categoria_id: categoriaId, valor }, { onConflict: "categoria_id" });
-  if (error) throw new Error("Não foi possível salvar o limite");
+  try {
+    await executar(c.db, "insert into limites (id, casa_id, categoria_id, valor) values (?, ?, ?, ?) on conflict (categoria_id) do update set valor = excluded.valor where limites.casa_id = excluded.casa_id",
+      novoId(), c.casaId, categoriaId, valor);
+  } catch {
+    throw new Error("Não foi possível salvar o limite");
+  }
 }
 
-export async function salvarObjetivoCom(sb: SupabaseClient, casaId: string, e: { nome: string; alvoTexto: string; prazo: DataISO | null; contaId?: string | null }) {
+export async function salvarObjetivoCom(c: Ctx, e: { nome: string; alvoTexto: string; prazo: DataISO | null; contaId?: string | null }) {
   if (!e.nome.trim()) throw new Error("Dê um nome ao objetivo");
   const valor_alvo = valorOuErro(e.alvoTexto, "Valor do objetivo inválido");
-  const { data, error } = await sb
-    .from("objetivos")
-    .insert({ casa_id: casaId, nome: e.nome.trim(), valor_alvo, prazo: e.prazo || null, conta_id: e.contaId ?? null })
-    .select("id")
-    .single();
-  if (error) throw new Error("Não foi possível salvar o objetivo");
-  return { id: data.id as string };
+  const id = novoId();
+  try {
+    await executar(c.db, "insert into objetivos (id, casa_id, nome, valor_alvo, prazo, conta_id) values (?, ?, ?, ?, ?, ?)", id, c.casaId, e.nome.trim(), valor_alvo, e.prazo || null, e.contaId ?? null);
+  } catch {
+    throw new Error("Não foi possível salvar o objetivo");
+  }
+  return { id };
 }
 
-export async function aportarObjetivoCom(sb: SupabaseClient, id: string, valorTexto: string) {
+/** Soma no próprio banco: os dois guardando ao mesmo tempo não perdem um aporte. */
+export async function aportarObjetivoCom(c: Ctx, id: string, valorTexto: string) {
   const v = valorOuErro(valorTexto);
-  const { error } = await sb.rpc("aportar_objetivo", { objetivo: id, valor: v });
-  if (error) throw new Error(error.message.includes("não encontrado") ? "Objetivo não encontrado" : "Não foi possível guardar");
+  if (!(await executar(c.db, "update objetivos set aportes = aportes + ? where id = ? and casa_id = ?", v, id, c.casaId)))
+    throw new Error("Objetivo não encontrado");
 }
 
-export async function salvarDividaCom(sb: SupabaseClient, casaId: string, e: { nome: string; saldoTexto: string; parcelaTexto: string; dataFinal: DataISO | null }) {
+export async function salvarDividaCom(c: Ctx, e: { nome: string; saldoTexto: string; parcelaTexto: string; dataFinal: DataISO | null }) {
   if (!e.nome.trim()) throw new Error("Dê um nome à dívida");
   const saldo_devedor = valorOuErro(e.saldoTexto, "Saldo devedor inválido");
   const parcela = valorOuErro(e.parcelaTexto, "Parcela inválida");
-  const { data, error } = await sb
-    .from("dividas")
-    .insert({ casa_id: casaId, nome: e.nome.trim(), saldo_devedor, parcela, data_final: e.dataFinal || null })
-    .select("id")
-    .single();
-  if (error) throw new Error("Não foi possível salvar a dívida");
-  return { id: data.id as string };
+  const id = novoId();
+  try {
+    await executar(c.db, "insert into dividas (id, casa_id, nome, saldo_devedor, parcela, data_final) values (?, ?, ?, ?, ?, ?)", id, c.casaId, e.nome.trim(), saldo_devedor, parcela, e.dataFinal || null);
+  } catch {
+    throw new Error("Não foi possível salvar a dívida");
+  }
+  return { id };
 }
 
-export async function pagarParcelaDividaCom(sb: SupabaseClient, p: { dividaId: string; contaId: string; membroId: string }, hoje: DataISO = hojeSP()) {
-  const { data, error } = await sb.rpc("pagar_parcela_divida", { divida: p.dividaId, conta: p.contaId, membro: p.membroId, dia: hoje });
-  if (error) throw new Error(error.message.includes("Nada a pagar") ? "Essa dívida já está quitada" : "Não foi possível pagar a parcela");
-  return Number(data);
+/**
+ * Paga uma parcela: despesa em "Dívidas" saindo da conta e saldo devedor reduzido, numa transação.
+ * O valor é calculado no banco (no máximo o que ainda se deve), então dois pagamentos juntos não passam do saldo.
+ */
+export async function pagarParcelaDividaCom(c: Ctx, p: { dividaId: string; contaId: string; membroId: string }, hoje: DataISO = hojeSP()) {
+  const lid = novoId();
+  let r: D1Result[];
+  try {
+    r = await c.db.batch([
+      sql(c.db,
+        `insert into lancamentos (id, casa_id, tipo, valor, data, mes_competencia, forma, categoria_id, membro_id, conta_id, descricao, divida_id)
+         select ?, d.casa_id, 'despesa', min(d.parcela, d.saldo_devedor), ?, ?, 'pix',
+                (select id from categorias where casa_id = d.casa_id and nome = 'Dívidas' and tipo = 'despesa'), ?, ?, 'Parcela ' || d.nome, d.id
+         from dividas d where d.id = ? and d.casa_id = ? and min(d.parcela, d.saldo_devedor) > 0`,
+        lid, hoje, indiceMes(hoje), p.membroId, p.contaId, p.dividaId, c.casaId),
+      sql(c.db, `update dividas set saldo_devedor = saldo_devedor - (select valor from lancamentos where id = ?) where id = ? and casa_id = ? and exists (select 1 from lancamentos where id = ?)`,
+        lid, p.dividaId, c.casaId, lid),
+      sql(c.db, "select valor from lancamentos where id = ?", lid),
+    ]);
+  } catch {
+    throw new Error("Não foi possível pagar a parcela");
+  }
+  const pago = (r[2].results[0] as { valor: number } | undefined)?.valor;
+  if (!pago) throw new Error("Essa dívida já está quitada");
+  return pago;
 }
 
 export type DadosPlanejamento = {
@@ -72,18 +97,18 @@ export type DadosPlanejamento = {
   recorrencias: Recorrencia[];
 };
 
-export async function dadosPlanejamentoCom(sb: SupabaseClient, hoje: DataISO = hojeSP()): Promise<DadosPlanejamento> {
+export async function dadosPlanejamentoCom(c: Ctx, hoje: DataISO = hojeSP()): Promise<DadosPlanejamento> {
   const mes = indiceMes(hoje);
   const [cad, l, lim, obj, div, recorrencias] = await Promise.all([
-    listarCadastrosCom(sb),
-    todosLancamentosCom(sb, mes),
-    sb.from("limites").select("categoria_id, valor"),
-    sb.from("objetivos").select("id, nome, valor_alvo, aportes, prazo").order("criado_em"),
-    sb.from("dividas").select("id, nome, saldo_devedor, parcela, data_final").order("criado_em"),
-    listarRecorrenciasCom(sb),
+    listarCadastrosCom(c),
+    todosLancamentosCom(c, mes),
+    todos(c.db, "select categoria_id, valor from limites where casa_id = ? order by rowid", c.casaId),
+    todos(c.db, "select id, nome, valor_alvo, aportes, prazo from objetivos where casa_id = ? order by criado_em, rowid", c.casaId),
+    todos(c.db, "select id, nome, saldo_devedor, parcela, data_final from dividas where casa_id = ? order by criado_em, rowid", c.casaId),
+    listarRecorrenciasCom(c),
   ]);
   const gastos = gastosDoMes(l, mes);
-  const limites = ((lim.data ?? []) as { categoria_id: string; valor: number }[]).map((x) => {
+  const limites = (lim as { categoria_id: string; valor: number }[]).map((x) => {
     const c = cad.categorias.find((k) => k.id === x.categoria_id);
     return {
       categoriaId: x.categoria_id,
@@ -93,7 +118,7 @@ export async function dadosPlanejamentoCom(sb: SupabaseClient, hoje: DataISO = h
       gasto: gastos.filter((g) => c && g.categoria === c.nome).reduce((s, g) => s + g.valor, 0),
     };
   });
-  const objetivos = ((obj.data ?? []) as { id: string; nome: string; valor_alvo: number; aportes: number; prazo: string | null }[]).map((o) => ({
+  const objetivos = (obj as { id: string; nome: string; valor_alvo: number; aportes: number; prazo: string | null }[]).map((o) => ({
     id: o.id,
     nome: o.nome,
     alvo: Number(o.valor_alvo),
@@ -101,7 +126,7 @@ export async function dadosPlanejamentoCom(sb: SupabaseClient, hoje: DataISO = h
     prazo: o.prazo,
     guardarPorMes: guardarPorMes({ alvo: Number(o.valor_alvo), aportes: Number(o.aportes), prazo: o.prazo }, hoje),
   }));
-  const dividas = ((div.data ?? []) as { id: string; nome: string; saldo_devedor: number; parcela: number; data_final: string | null }[]).map((d) => ({
+  const dividas = (div as { id: string; nome: string; saldo_devedor: number; parcela: number; data_final: string | null }[]).map((d) => ({
     id: d.id,
     nome: d.nome,
     saldo: Number(d.saldo_devedor),

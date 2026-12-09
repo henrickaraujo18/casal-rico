@@ -1,5 +1,6 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { executar, sql, todos, um, type Ctx } from "@/lib/db";
+import { criarFaturaSeFalta, inserirLancamentos } from "./gravar";
 import { listarCadastrosCom } from "./cadastros";
 import { todosLancamentosCom } from "./consultas";
 import { hojeSP, indiceMes } from "@/dominio/datas";
@@ -38,13 +39,13 @@ function statusDe(f: { fechamento: string }, total: number, pago: number, hoje: 
   return "aberta";
 }
 
-export async function resumoCartoesCom(sb: SupabaseClient, hoje: DataISO = hojeSP()): Promise<ResumoCartao[]> {
+export async function resumoCartoesCom(c: Ctx, hoje: DataISO = hojeSP()): Promise<ResumoCartao[]> {
   const [cad, l, fat] = await Promise.all([
-    listarCadastrosCom(sb),
-    todosLancamentosCom(sb),
-    sb.from("faturas").select("id, cartao_id, fechamento, vencimento, status").order("fechamento"),
+    listarCadastrosCom(c),
+    todosLancamentosCom(c),
+    todos<LinhaFatura>(c.db, "select id, cartao_id, fechamento, vencimento, status from faturas where casa_id = ? order by fechamento", c.casaId),
   ]);
-  const faturas = (fat.data ?? []) as LinhaFatura[];
+  const faturas = fat;
   const totais = totaisPorFatura(l);
 
   return cad.cartoes.map((c) => {
@@ -79,15 +80,15 @@ export async function resumoCartoesCom(sb: SupabaseClient, hoje: DataISO = hojeS
 
 /** Paga (no todo ou em parte) uma fatura: transferência da conta para o cartão. */
 export async function pagarFaturaCom(
-  sb: SupabaseClient,
+  c: Ctx,
   p: { faturaId: string; valor: number; contaId: string; membroId: string },
   hoje: DataISO = hojeSP(),
 ): Promise<{ status: StatusFatura; restante: number }> {
   if (!Number.isSafeInteger(p.valor) || p.valor <= 0) throw new Error("Valor inválido");
-  const { data: f, error } = await sb.from("faturas").select("id, cartao_id, fechamento, status, cartao:cartoes(nome)").eq("id", p.faturaId).single();
-  if (error || !f) throw new Error("Fatura não encontrada");
-  const ins = await sb.rpc("inserir_lancamentos", {
-    itens: [
+  const f = await um<{ id: string; cartao_id: string; cartao_nome: string }>(
+    c.db, "select f.id, f.cartao_id, k.nome as cartao_nome from faturas f join cartoes k on k.id = f.cartao_id where f.id = ? and f.casa_id = ?", p.faturaId, c.casaId);
+  if (!f) throw new Error("Fatura não encontrada");
+  const ins = await inserirLancamentos(c, [
       {
         tipo: "transferencia",
         valor: p.valor,
@@ -98,48 +99,50 @@ export async function pagarFaturaCom(
         conta_id: p.contaId,
         cartao_id: f.cartao_id,
         fatura_id: f.id,
-        descricao: `Pagamento fatura ${(f.cartao as unknown as { nome: string } | null)?.nome ?? ""}`.trim(),
+        descricao: `Pagamento fatura ${f.cartao_nome}`.trim(),
       },
-    ],
-  });
-  if (ins.error) throw new Error("Não foi possível registrar o pagamento");
-  const { data: ls } = await sb.from("lancamentos").select("tipo, valor").eq("fatura_id", f.id);
+  ]).catch(() => 0);
+  if (!ins) throw new Error("Não foi possível registrar o pagamento");
+  const ls = await todos<{ tipo: string; valor: number }>(c.db, "select tipo, valor from lancamentos where fatura_id = ? and casa_id = ?", f.id, c.casaId);
   let total = 0;
   let pago = 0;
-  for (const x of ls ?? []) {
+  for (const x of ls) {
     if (x.tipo === "transferencia") pago += Number(x.valor);
     else if (x.tipo === "despesa" || x.tipo === "ajuste") total += Number(x.valor);
   }
   const status: StatusFatura = pago >= total ? "paga" : "fechada";
-  const up = await sb.from("faturas").update({ status }).eq("id", f.id);
-  if (up.error) throw new Error("Não foi possível atualizar a fatura");
+  await executar(c.db, "update faturas set status = ? where id = ? and casa_id = ?", status, f.id, c.casaId);
   return { status, restante: Math.max(0, total - pago) };
 }
 
 /** Move um lançamento do crédito para a fatura anterior ou seguinte do mesmo cartão. */
-export async function moverParaFaturaCom(sb: SupabaseClient, lancamentoId: string, deslocamento: -1 | 1): Promise<void> {
-  const { data: x, error } = await sb
-    .from("lancamentos")
-    .select("id, cartao_id, fatura:faturas(fechamento), cartao:cartoes(id, dia_fechamento, dia_vencimento)")
-    .eq("id", lancamentoId)
-    .single();
-  const fatura = x?.fatura as unknown as { fechamento: string } | null;
-  const cartao = x?.cartao as unknown as { id: string; dia_fechamento: number; dia_vencimento: number } | null;
-  if (error || !x || !fatura || !cartao) throw new Error("Só compras no crédito podem mudar de fatura");
+export async function moverParaFaturaCom(c: Ctx, lancamentoId: string, deslocamento: -1 | 1): Promise<void> {
+  const x = await um<{ fechamento: string; cartao_id: string; dia_fechamento: number; dia_vencimento: number }>(
+    c.db,
+    `select f.fechamento, k.id as cartao_id, k.dia_fechamento, k.dia_vencimento
+     from lancamentos l join faturas f on f.id = l.fatura_id join cartoes k on k.id = l.cartao_id
+     where l.id = ? and l.casa_id = ?`,
+    lancamentoId, c.casaId);
+  if (!x) throw new Error("Só compras no crédito podem mudar de fatura");
   const ref = faturaPorFechamento(
-    { id: cartao.id, diaFechamento: cartao.dia_fechamento, diaVencimento: cartao.dia_vencimento },
-    indiceMes(fatura.fechamento) + deslocamento,
+    { id: x.cartao_id, diaFechamento: x.dia_fechamento, diaVencimento: x.dia_vencimento },
+    indiceMes(x.fechamento) + deslocamento,
   );
-  const nova = await sb.rpc("obter_ou_criar_fatura", { cartao: cartao.id, fechamento: ref.fechamento, vencimento: ref.vencimento });
-  if (nova.error) throw new Error("Não foi possível achar a fatura");
-  const up = await sb.from("lancamentos").update({ fatura_id: nova.data }).eq("id", lancamentoId);
-  if (up.error) throw new Error("Não foi possível mover");
+  try {
+    await c.db.batch([
+      criarFaturaSeFalta(c, x.cartao_id, ref.fechamento, ref.vencimento),
+      sql(c.db, "update lancamentos set fatura_id = (select id from faturas where casa_id = ? and cartao_id = ? and fechamento = ?) where id = ? and casa_id = ?",
+        c.casaId, x.cartao_id, ref.fechamento, lancamentoId, c.casaId),
+    ]);
+  } catch {
+    throw new Error("Não foi possível mover");
+  }
 }
 
-export async function saldoFaturasParciaisCom(sb: SupabaseClient, mes: number): Promise<number> {
+export async function saldoFaturasParciaisCom(c: Ctx, mes: number): Promise<number> {
   const [l, fat] = await Promise.all([
-    todosLancamentosCom(sb),
-    sb.from("faturas").select("id, vencimento, status"),
+    todosLancamentosCom(c),
+    todos<{ id: string; vencimento: string; status: string }>(c.db, "select id, vencimento, status from faturas where casa_id = ?", c.casaId),
   ]);
-  return saldoFaturasParciais((fat.data ?? []) as { id: string; vencimento: string; status: string }[], totaisPorFatura(l), mes);
+  return saldoFaturasParciais(fat, totaisPorFatura(l), mes);
 }
