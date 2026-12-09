@@ -259,3 +259,14 @@ nav .mais-btn svg{fill:currentColor;stroke:none}
 @media(min-width:900px){nav a.extra{display:flex}nav .mais-btn{display:none}}
 .val.neg{color:var(--bad)}
 .row .botoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.confirmar{border-color:color-mix(in srgb,var(--ok) 45%,var(--edge));box-shadow:0 0 0 1px color-mix(in srgb,var(--ok) 30%,transparent),0 14px 30px rgb(34 197 94/.12)}
+.lim{margin:12px 0}
+.lim-t{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.lim .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.obj{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.obj:last-of-type{border-bottom:0}
+.obj-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ring.mini{width:72px;height:72px}
+.ring.mini b{font-size:15px}
+.row.pausada{opacity:.6}
+details.botoes summary{min-height:40px}

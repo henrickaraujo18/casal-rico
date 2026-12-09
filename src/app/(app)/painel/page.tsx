@@ -8,6 +8,9 @@ import { GraficoEntradasSaidas } from "@/componentes/GraficoEntradasSaidas";
 import { MapaCalor } from "@/componentes/MapaCalor";
 import { Rosca } from "@/componentes/Rosca";
 import { COR_NIVEL, Semaforo, TITULO_NIVEL } from "@/componentes/Semaforo";
+import { gerarRecorrenciasPendentes, pendentesConfirmacaoCom } from "@/dados/recorrencias";
+import { clienteServidor } from "@/lib/supabase/servidor";
+import { ConfirmarReceitas } from "./ConfirmarReceitas";
 import { SeletorMes } from "@/componentes/SeletorMes";
 import { Sparkline } from "@/componentes/Sparkline";
 import { Vidro } from "@/componentes/Vidro";
@@ -50,7 +53,8 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
   const p = await searchParams;
   const mes = p.mes && Number.isInteger(Number(p.mes)) ? Number(p.mes) : indiceMes(hojeSP());
   const quem = sessao.membros.some((m) => m.id === p.quem) ? p.quem : undefined;
-  const d = await dadosDoPainel(mes, quem);
+  await gerarRecorrenciasPendentes();
+  const [d, pendentes] = await Promise.all([dadosDoPainel(mes, quem), pendentesConfirmacaoCom(await clienteServidor())]);
   const cor = COR_NIVEL[d.nivel];
   const sobra = d.entrou - d.saiu;
   const nomeDe = (id: string) => (id === sessao.membro.id ? "Você" : sessao.membros.find((m) => m.id === id)?.nome ?? "");
@@ -71,6 +75,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
       <div className="top">
         <FiltroPessoa membros={sessao.membros} atual={quem} euId={sessao.membro.id} />
       </div>
+      {pendentes.length > 0 && <ConfirmarReceitas pendentes={pendentes} />}
 
       <div className="g">
         <section className="gl s7" style={{ ["--c" as string]: cor }}>
