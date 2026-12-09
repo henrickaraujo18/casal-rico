@@ -230,3 +230,12 @@ details.editar summary{cursor:pointer;color:var(--mut);font-size:13px;min-height
 .topo-pagina{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .topo-pagina h1{margin:0;font-size:24px}
 .opt-campo{display:grid;gap:5px}
+.linha-botao{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.linha-botao:hover{background:var(--gl2)}
+.folha-fundo{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.35);display:flex;align-items:flex-end;justify-content:center}
+.folha{width:min(560px,100%);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px;animation:sobe .3s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:900px){.folha-fundo{align-items:center}.folha{border-radius:22px}}
+@keyframes sobe{from{transform:translateY(40px);opacity:0}}
+.btn.perigo{color:var(--bad)}
+.busca{display:flex}
+@media (prefers-reduced-motion:reduce){.folha{animation:none}}
