@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 const LINKS = [
   { href: "/painel", rotulo: "Painel", icone: <path d="M4 20V11M10 20V5M16 20v-6M22 20H2" /> },
@@ -30,6 +31,30 @@ const LINKS = [
   },
 ];
 
+/** No computador ficam no menu lateral; no celular, dentro de "Mais". */
+const EXTRAS = [
+  {
+    href: "/contas",
+    rotulo: "Contas",
+    icone: (
+      <>
+        <path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18" />
+      </>
+    ),
+  },
+  { href: "/planejamento", rotulo: "Planejamento", icone: <path d="M12 3a9 9 0 1 0 9 9h-9z M14 3.3A9 9 0 0 1 20.7 10H14z" /> },
+  {
+    href: "/configuracoes",
+    rotulo: "Configurações",
+    icone: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
+      </>
+    ),
+  },
+];
+
 /** Brilho que segue o ponteiro sobre qualquer painel de vidro (.gl). */
 function useBrilhoPonteiro() {
   useEffect(() => {
@@ -50,6 +75,9 @@ export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
   const caminho = usePathname();
   const ativa = rotaAtiva ?? caminho ?? "";
   useBrilhoPonteiro();
+  const [maisAberto, setMaisAberto] = useState(false);
+  const estaEm = (href: string) => ativa === href || ativa.startsWith(href + "/");
+  const extraAtivo = EXTRAS.some((e) => estaEm(e.href));
   return (
     <nav className="gl" aria-label="Seções">
       <div className="brand">
@@ -59,7 +87,7 @@ export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
         do Casal
       </div>
       {LINKS.map((l) => {
-        const on = ativa === l.href || ativa.startsWith(l.href + "/");
+        const on = estaEm(l.href);
         const classe = [l.mais ? "plus" : "", on ? "on" : ""].filter(Boolean).join(" ") || undefined;
         const svg = <svg viewBox="0 0 24 24">{l.icone}</svg>;
         return (
@@ -78,6 +106,40 @@ export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
           </Link>
         );
       })}
+      {EXTRAS.map((l) => (
+        <Link key={l.href} href={l.href} className={`extra ${estaEm(l.href) ? "on" : ""}`} aria-current={estaEm(l.href) ? "page" : undefined}>
+          <svg viewBox="0 0 24 24">{l.icone}</svg>
+          {l.rotulo}
+        </Link>
+      ))}
+      <button
+        type="button"
+        className={`mais-btn ${extraAtivo || maisAberto ? "on" : ""}`}
+        aria-expanded={maisAberto}
+        aria-controls="menu-mais"
+        onClick={() => setMaisAberto((v) => !v)}
+      >
+        <svg viewBox="0 0 24 24">
+          <circle cx="5" cy="12" r="1.5" />
+          <circle cx="12" cy="12" r="1.5" />
+          <circle cx="19" cy="12" r="1.5" />
+        </svg>
+        Mais
+      </button>
+      {maisAberto &&
+        createPortal(
+          <div className="mais-fundo" onClick={() => setMaisAberto(false)}>
+            <div id="menu-mais" className="mais-menu gl" role="menu" aria-label="Mais seções" onClick={(e) => e.stopPropagation()}>
+              {EXTRAS.map((l) => (
+                <Link key={l.href} href={l.href} role="menuitem" className={estaEm(l.href) ? "on" : undefined} onClick={() => setMaisAberto(false)}>
+                  <svg viewBox="0 0 24 24">{l.icone}</svg>
+                  {l.rotulo}
+                </Link>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
     </nav>
   );
 }

@@ -244,3 +244,18 @@ details.editar summary{cursor:pointer;color:var(--mut);font-size:13px;min-height
 .in>.g>*:nth-child(7){animation-delay:330ms}.in>.g>*:nth-child(8){animation-delay:385ms}.in>.g>*:nth-child(9){animation-delay:440ms}.in>.g>*:nth-child(10){animation-delay:495ms}
 @media (prefers-reduced-motion:reduce){.in>.g>*:nth-child(3) .kpi{animation:none}}
 .leg .r span{overflow-wrap:anywhere}
+/* Menu "Mais" (celular) e links extras (computador) */
+nav.gl{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:899px){nav a,nav .mais-btn{font-size:11px;white-space:nowrap}}
+nav a.extra{display:none}
+nav .mais-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:12px;color:var(--mut);background:none;border:0;padding:6px 2px;border-radius:16px;min-height:48px;cursor:pointer}
+nav .mais-btn.on{color:var(--ink);background:var(--gl2)}
+nav .mais-btn svg{fill:currentColor;stroke:none}
+.mais-fundo{position:fixed;inset:0;z-index:7}
+.mais-menu{position:fixed;right:10px;bottom:92px;display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:20px;min-width:210px;animation:sobe .25s cubic-bezier(.2,.8,.2,1)}
+.mais-menu a{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;color:var(--ink);text-decoration:none;min-height:48px}
+.mais-menu a.on{background:var(--gl2)}
+.mais-menu svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+@media(min-width:900px){nav a.extra{display:flex}nav .mais-btn{display:none}}
+.val.neg{color:var(--bad)}
+.row .botoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}

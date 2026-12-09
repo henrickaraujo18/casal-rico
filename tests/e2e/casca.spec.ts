@@ -7,10 +7,11 @@ test.beforeEach(async ({ context }) => {
 });
 test.afterEach(async () => apagarSessao(sessao));
 
-test("celular: 5 links e sem rolagem lateral", async ({ page }) => {
+test("celular: 5 links, botão Mais e sem rolagem lateral", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/painel");
-  await expect(page.locator("nav a")).toHaveCount(5);
+  await expect(page.locator("nav a:visible")).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Mais" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

@@ -59,7 +59,7 @@ export function MoverCompra({ id }: { id: string }) {
   const [pendente, iniciar] = useTransition();
   const mover = (d: -1 | 1) => iniciar(async () => setR(await moverParaFatura(id, d)));
   return (
-    <span className="linha-botao">
+    <span className="botoes">
       <button type="button" className="chip" disabled={pendente} onClick={() => mover(-1)}>
         Mover para a anterior
       </button>
