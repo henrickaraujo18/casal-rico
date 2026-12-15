@@ -71,15 +71,49 @@ function useBrilhoPonteiro() {
   }, []);
 }
 
+/**
+ * No celular, a barra de baixo encolhe para uma pílula no centro (só ícones) quando a tela rola
+ * para baixo, e volta inteira quando rola para cima ou chega ao topo. No computador não muda.
+ */
+function useBarraMinima(): boolean {
+  const [mini, setMini] = useState(false);
+  useEffect(() => {
+    const celular = matchMedia("(max-width: 899px)");
+    let ultimo = scrollY;
+    let quadro = 0;
+    const verificar = () => {
+      quadro = 0;
+      const y = scrollY;
+      const delta = y - ultimo;
+      if (!celular.matches || y < 60) setMini(false);
+      else if (delta > 6) setMini(true);
+      else if (delta < -6) setMini(false);
+      if (Math.abs(delta) > 6 || y < 60) ultimo = y;
+    };
+    const aoRolar = () => {
+      if (!quadro) quadro = requestAnimationFrame(verificar);
+    };
+    addEventListener("scroll", aoRolar, { passive: true });
+    celular.addEventListener("change", verificar);
+    return () => {
+      removeEventListener("scroll", aoRolar);
+      celular.removeEventListener("change", verificar);
+      cancelAnimationFrame(quadro);
+    };
+  }, []);
+  return mini;
+}
+
 export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
   const caminho = usePathname();
   const ativa = rotaAtiva ?? caminho ?? "";
   useBrilhoPonteiro();
+  const mini = useBarraMinima();
   const [maisAberto, setMaisAberto] = useState(false);
   const estaEm = (href: string) => ativa === href || ativa.startsWith(href + "/");
   const extraAtivo = EXTRAS.some((e) => estaEm(e.href));
   return (
-    <nav className="gl" aria-label="Seções">
+    <nav className="gl" aria-label="Seções" data-mini={mini}>
       <div className="brand">
         <span className="logo" />
         Finanças
@@ -95,12 +129,12 @@ export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
             {l.mais ? (
               <>
                 <span className="b">{svg}</span>
-                <span>{l.rotulo}</span>
+                <span className="t">{l.rotulo}</span>
               </>
             ) : (
               <>
                 {svg}
-                {l.rotulo}
+                <span className="t">{l.rotulo}</span>
               </>
             )}
           </Link>
@@ -124,7 +158,7 @@ export function Navegacao({ rotaAtiva }: { rotaAtiva?: string }) {
           <circle cx="12" cy="12" r="1.5" />
           <circle cx="19" cy="12" r="1.5" />
         </svg>
-        Mais
+        <span className="t">Mais</span>
       </button>
       {maisAberto &&
         createPortal(

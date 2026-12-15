@@ -273,3 +273,16 @@ details.botoes summary{min-height:40px}
 .drop.on{border-style:solid;background:color-mix(in srgb,var(--tl) 12%,var(--gl2))}
 .hint .dif{color:var(--bad);font-weight:700}
 @media(max-width:899px){nav.gl{bottom:calc(10px + env(safe-area-inset-bottom))}}
+/* Barra de baixo do celular: botão Lançar inteiro (sem corte), rótulos que cabem e modo minimizado ao rolar */
+.gl::before{border-radius:inherit}
+@media(max-width:899px){
+  nav.gl{overflow:visible;padding:6px 4px;transition:left .35s cubic-bezier(.2,.8,.2,1),right .35s cubic-bezier(.2,.8,.2,1),padding .35s,border-radius .35s}
+  nav a,nav .mais-btn{min-width:0;padding:6px 1px;transition:min-height .3s,padding .3s}
+  nav .t{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;letter-spacing:-.01em;line-height:1.2;max-height:1.3em;transition:max-height .3s,opacity .2s}
+  nav a.plus .b{width:50px;height:50px;border-radius:17px;margin-top:-26px;transition:width .3s,height .3s,margin .3s,border-radius .3s,transform .2s}
+  nav.gl[data-mini=true]{left:calc(50% - 128px);right:calc(50% - 128px);padding:4px;border-radius:999px}
+  nav.gl[data-mini=true] .t{max-height:0;opacity:0}
+  nav.gl[data-mini=true] a,nav.gl[data-mini=true] .mais-btn{min-height:40px;padding:4px 0;gap:0}
+  nav.gl[data-mini=true] a.plus .b{width:40px;height:40px;border-radius:999px;margin-top:0}
+  nav.gl[data-mini=true] a.plus svg{width:22px;height:22px}
+}

@@ -11,9 +11,18 @@ test("paga fatura fechada em duas vezes e move compra de fatura", async ({ page,
   const casa = s.casaId!;
   const eu = (await admin.from("membros").select("id").eq("casa_id", casa).single()).data!.id;
   await admin.from("contas").insert({ casa_id: casa, nome: "Inter conta", tipo: "corrente", dono_membro_id: eu, saldo_inicial: 500000, principal: true });
-  const cartao = (await admin.from("cartoes").insert({ casa_id: casa, nome: "Nubank", dia_fechamento: 3, dia_vencimento: 10, limite: 500000, dono_membro_id: eu, cor: "#8a05be" }).select("id").single()).data!.id;
-  const regra = { id: cartao, diaFechamento: 3, diaVencimento: 10 };
   const hoje = hojeSP();
+  // dias do cartão em que a fatura anterior já fechou mas ainda não venceu hoje (o teste roda em qualquer data)
+  const [df, dv] = (() => {
+    for (let f = 1; f <= 28; f++)
+      for (let v = 1; v <= 28; v++) {
+        const ant = faturaDaCompra({ id: "x", diaFechamento: f, diaVencimento: v }, hoje, -1);
+        if (ant.fechamento < hoje && ant.vencimento > hoje) return [f, v];
+      }
+    throw new Error("sem dias");
+  })();
+  const cartao = (await admin.from("cartoes").insert({ casa_id: casa, nome: "Nubank", dia_fechamento: df, dia_vencimento: dv, limite: 500000, dono_membro_id: eu, cor: "#8a05be" }).select("id").single()).data!.id;
+  const regra = { id: cartao, diaFechamento: df, diaVencimento: dv };
   const compra = async (desloc: number, valor: number, descricao: string) => {
     const f = faturaDaCompra(regra, hoje, desloc);
     const fatura = (await admin.rpc("obter_ou_criar_fatura", { cartao, fechamento: f.fechamento, vencimento: f.vencimento })).data;
